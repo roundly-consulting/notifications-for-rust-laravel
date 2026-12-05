@@ -338,6 +338,9 @@ fn url(send: &PreparedSend, payload: &NotificationPayload) -> Option<String> {
     mail::safe_url(mail::in_locale(&payload.recipient, || send.kind.url(payload)).as_deref())
 }
 
+/// Attempts of one delivery transaction (PHP `DeliverToRecipientAction`).
+const DELIVERY_ATTEMPTS: u32 = 3;
+
 async fn retrying<T, F, Fut>(mut step: F) -> Result<T>
 where
     T: Send + 'static,
@@ -347,7 +350,7 @@ where
     let mut attempt = 1;
     loop {
         let future = step();
-        let outcome = db::transaction(async move |_| future.await.map_err(laravel::Error::from))
+        let outcome = db::transaction(async move |_| future.await.map_err(NotificationsError::into_framework))
             .await
             .map_err(NotificationsError::from);
         match outcome {
@@ -655,9 +658,15 @@ pub(crate) async fn deliver_to_recipient(send: &PreparedSend, recipient: &Host) 
     key_of(&reference, "recipient")?;
     let send = send.clone();
     let recipient = Arc::clone(recipient);
-    db::transaction(async move |_| Box::pin(deliver(&send, &recipient)).await.map_err(laravel::Error::from))
-        .await
-        .map_err(NotificationsError::from)
+    // Three attempts, as PHP's `transaction(…, 3)`: a deadlock or serialization failure of the
+    // outermost transaction runs the delivery again; inside a host transaction it runs once.
+    db::transaction_with_attempts(DELIVERY_ATTEMPTS, async move |_| {
+        Box::pin(deliver(&send, &recipient))
+            .await
+            .map_err(NotificationsError::into_framework)
+    })
+    .await
+    .map_err(NotificationsError::from)
 }
 
 async fn deliver(send: &PreparedSend, recipient: &Host) -> Result<RecipientOutcome> {

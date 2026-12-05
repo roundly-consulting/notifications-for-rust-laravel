@@ -11,7 +11,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::{Map, Value, json};
 
 use crate::error::{NotificationsError, Result};
-use crate::host::{Host, HostModels, identity};
+use crate::host::{Host, HostModels, identity, int_key};
 
 /// Resolves recipients from a subject and stored arguments (PHP `RecipientResolver`), registered
 /// under a name with `NotificationsServiceProvider::resolver(name, resolver)`.
@@ -97,6 +97,16 @@ pub enum Recipients {
         /// The resolver's name.
         resolver: String,
         /// Its arguments (scalars and lists of them).
+        args: Map<String, Value>,
+    },
+    /// A named resolver read back from storage: a name no resolver is registered under any more
+    /// resolves to nobody, as PHP's `fromStored` drops a resolver class that is gone. Built by
+    /// [`Recipients::from_stored`] only.
+    #[doc(hidden)]
+    StoredUsing {
+        /// The resolver's name.
+        resolver: String,
+        /// Its arguments.
         args: Map<String, Value>,
     },
     /// Several specs, de-duplicated.
@@ -187,7 +197,7 @@ impl Recipients {
         match self {
             Self::Closure(_) => false,
             Self::Merge(specs) => specs.iter().all(Self::storable),
-            Self::Using { args, .. } => storable_args(&Value::Object(args.clone())),
+            Self::Using { args, .. } | Self::StoredUsing { args, .. } => storable_args(&Value::Object(args.clone())),
             _ => true,
         }
     }
@@ -198,7 +208,7 @@ impl Recipients {
             Self::Users(refs) => json!({"kind": "users", "refs": refs}),
             Self::Group { group, role } => json!({"kind": "group", "group": group, "role": role}),
             Self::Owner { relation } => json!({"kind": "owner", "relation": relation}),
-            Self::Using { resolver, args } => {
+            Self::Using { resolver, args } | Self::StoredUsing { resolver, args } => {
                 if !storable_args(&Value::Object(args.clone())) {
                     return Err(NotificationsError::UnstorableResolver {
                         resolver: resolver.clone(),
@@ -233,11 +243,11 @@ impl Recipients {
                 relation: stored.get("relation").and_then(Value::as_str).map(str::to_owned),
             },
             Some("using") => match (stored.get("resolver").and_then(Value::as_str), stored.get("args")) {
-                (Some(resolver), Some(Value::Object(args))) => Self::Using {
+                (Some(resolver), Some(Value::Object(args))) => Self::StoredUsing {
                     resolver: resolver.to_owned(),
                     args: args.clone(),
                 },
-                (Some(resolver), Some(Value::Array(args))) if args.is_empty() => Self::Using {
+                (Some(resolver), Some(Value::Array(args))) if args.is_empty() => Self::StoredUsing {
                     resolver: resolver.to_owned(),
                     args: Map::new(),
                 },
@@ -282,12 +292,17 @@ impl Recipients {
                             subject: subject.reference().kind,
                         })?
                 }
-                Self::Using { resolver, args } => match laravel::resolve::<Resolvers>().await {
-                    Ok(resolvers) => match resolvers.get(resolver) {
-                        Some(found) => found.resolve(subject, args).await?,
-                        None => Vec::new(),
-                    },
-                    Err(_) => Vec::new(),
+                Self::Using { resolver, args } => match registered(resolver).await {
+                    Some(found) => found.resolve(subject, args).await?,
+                    None => {
+                        return Err(NotificationsError::UnknownResolver {
+                            resolver: resolver.clone(),
+                        });
+                    }
+                },
+                Self::StoredUsing { resolver, args } => match registered(resolver).await {
+                    Some(found) => found.resolve(subject, args).await?,
+                    None => Vec::new(),
                 },
                 Self::Merge(specs) => {
                     let mut all = Vec::new();
@@ -314,6 +329,11 @@ impl From<Vec<ModelRef>> for Recipients {
     }
 }
 
+/// The resolver registered under `name`.
+async fn registered(name: &str) -> Option<Arc<dyn RecipientResolver>> {
+    laravel::resolve::<Resolvers>().await.ok()?.get(name)
+}
+
 fn storable_args(value: &Value) -> bool {
     match value {
         Value::Object(map) => map.values().all(storable_args),
@@ -331,13 +351,20 @@ pub(crate) async fn normalise(
     models: &HostModels,
 ) -> Result<Vec<Host>> {
     let actor = actor.filter(|_| !notify_actor).map(identity);
+    if let Some(unknown) = references.iter().find(|reference| !models.has(&reference.kind)) {
+        return Err(NotificationsError::InvalidRecipient {
+            given: unknown.kind.clone(),
+        });
+    }
+    // One query per morph and 1,000 keys, not one per recipient.
+    let loaded_by_identity = models.load_many(&references).await?;
     let mut seen = HashSet::new();
     let mut recipients = Vec::new();
     for reference in references {
-        if !models.has(&reference.kind) {
-            return Err(NotificationsError::InvalidRecipient { given: reference.kind });
-        }
-        let Some(loaded) = models.load(&reference).await? else {
+        let Some(loaded) = int_key(&reference.id)
+            .and_then(|id| loaded_by_identity.get(&identity(&ModelRef::new(reference.kind.clone(), id))))
+            .cloned()
+        else {
             continue;
         };
         let key = identity(&loaded.reference());

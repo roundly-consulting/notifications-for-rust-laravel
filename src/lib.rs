@@ -66,7 +66,7 @@ pub use error::NotificationsError;
 pub use fake::{NotificationsFake, RecordedOperation};
 pub use handles::{ForSubject, InboxHandle, PreferencesHandle, about, inbox, preferences, unsubscribe_url};
 pub use host::{Context, Host, NotificationModel};
-pub use inbox::{ContextCount, InboxCounts, InboxFilter, InboxStatus};
+pub use inbox::{ContextCount, InboxCounts, InboxCursorPage, InboxFilter, InboxStatus};
 pub use manager::NotificationsManager;
 /// `#[async_trait]`, for implementing [`types::NotificationType`] and the resolver traits.
 pub use package_toolkit_for_rust_laravel::async_trait;

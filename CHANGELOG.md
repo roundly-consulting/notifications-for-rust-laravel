@@ -18,3 +18,27 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
   and `notifications:reminders:sync` commands.
 - `NotificationsFake`, recording every write with `assert_*` helpers.
 - English and Slovak translations.
+- `InboxHandle::cursor_paginate(per_page, cursor)` returning `InboxCursorPage` (PHP `cursorPaginate`).
+- `NotificationsError::UnknownResolver` for `Recipients::using` with an unregistered name.
+
+### Changed
+
+- Event listeners run after the surrounding transaction commits and never after a rollback, like
+  PHP's `ShouldDispatchAfterCommit` (they ran at dispatch).
+- A queued job renders in `APP_LOCALE`, like a PHP worker, not in the dispatcher's locale.
+- Developer errors that named PHP concepts (`InvalidRecipient`, `UnresolvableRecipients`,
+  `MissingAccessCheck`, the subject problem of `InvalidType`) name the Rust API.
+
+### Fixed
+
+- Trashing a subject (an update that sets `deleted_at`) forgets its items and reminders, and the
+  cleanup runs inside the host's transaction, so a failure rolls the delete back.
+- `counts()` groups in the database instead of loading the inbox.
+- Delivery transactions retry deadlocks (three attempts).
+- Mail, digest and reminder failures are reported; a failing digest render or address lookup
+  retries instead of leaving the run `sending`.
+- The digest sweep, the reminder backfill and recipient loading no longer read whole tables or one
+  row per query.
+- The preferences lock is held until the host's transaction commits and is re-entrant inside it.
+- The greeting uses `NotificationModel::notification_name()`.
+- Huge configured windows no longer overflow.

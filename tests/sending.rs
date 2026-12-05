@@ -492,3 +492,238 @@ fn a_context_converts_from_strings_and_references() {
     assert!(matches!(Context::from(ModelRef::new("Team", 1)), Context::Model { .. }));
     let _: Value = json!(Channel::Mail.as_str());
 }
+
+#[laravel::test(app = create_deleting)]
+async fn a_trashed_subject_forgets_its_items_and_reminders(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let mut task = common::task("T", None, None).await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("tasks.commented", r(&ann)).about(r(&task)))
+        .await?;
+    assert_eq!(ann.unread_notification_count().await?, 1);
+    // Laravel Rust trashes with an update of `deleted_at`.
+    let now = laravel::now().timestamp();
+    laravel::model::update!(task { deleted_at: Some(now) }).await?;
+    assert_eq!(ann.unread_notification_count().await?, 0);
+    assert_eq!(ann.inbox().with_archived().get(None).await?.len(), 0);
+    Ok(())
+}
+
+#[laravel::test(app = create_deleting)]
+async fn a_failing_cleanup_rolls_the_hosts_delete_back(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let task = common::task("T", None, None).await?;
+    let task_id = task.id;
+    notifications()
+        .await?
+        .send(SendNotification::new("tasks.commented", r(&ann)).about(r(&task)))
+        .await?;
+    laravel::db::manager().before_executing(|query| {
+        if query.sql.contains("notification_inbox_items") && !query.read {
+            return Err(laravel::Error::msg("inbox is read-only"));
+        }
+        Ok(())
+    });
+    let deleted = laravel::db::transaction(async move |_| task.delete().await).await;
+    let error = deleted.expect_err("the cleanup fails");
+    assert!(!error.is::<laravel::db::AfterCommitError>(), "{error:?}");
+    assert!(
+        common::Task::query().find(task_id).await?.is_some(),
+        "the delete rolled back"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn counts_group_in_the_database_and_never_hydrate_items(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let team = common::team("Ops").await?;
+    let api = notifications().await?;
+    for (task, context) in [("1", "board-1"), ("2", "board-1"), ("3", "board-2")] {
+        api.send(
+            SendNotification::new("golden.task_assigned", r(&ann))
+                .in_context(context)
+                .with("task", task),
+        )
+        .await?;
+    }
+    api.send(
+        SendNotification::new("golden.task_assigned", r(&ann))
+            .in_context(r(&team))
+            .with("task", "4"),
+    )
+    .await?;
+    let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = std::sync::Arc::clone(&reads);
+    laravel::db::listen(move |query| {
+        if query.read {
+            seen.lock().expect("lock").push(query.sql.clone());
+        }
+    });
+
+    let counts = ann.inbox().counts().await?;
+
+    assert_eq!((counts.unread, counts.total), (4, 4));
+    let mut contexts: Vec<(String, String, i64)> = counts
+        .contexts
+        .iter()
+        .map(|count| (count.key.clone(), count.label.clone(), count.unread_count))
+        .collect();
+    contexts.sort();
+    assert_eq!(
+        contexts,
+        vec![
+            (format!("Team:{}", team.id), "Ops".to_owned(), 1),
+            ("board-1".to_owned(), "board-1".to_owned(), 2),
+            ("board-2".to_owned(), "board-2".to_owned(), 1),
+        ]
+    );
+    for sql in reads.lock().expect("lock").iter() {
+        let plain = sql.replace(['`', '"'], "");
+        assert!(
+            !plain.contains("notification_inbox_items.*"),
+            "counts must not hydrate whole items: {sql}"
+        );
+    }
+    Ok(())
+}
+
+/// A real SQLite `BUSY` error: a second connection writing to a file another one holds locked.
+async fn busy_error() -> laravel::Error {
+    use laravel::db::sqlx::sqlite::SqliteConnectOptions;
+    use laravel::db::sqlx::{ConnectOptions as _, Executor as _};
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let path = std::env::temp_dir().join(format!("notifications-busy-{}-{nanos}.sqlite", std::process::id()));
+    let options = SqliteConnectOptions::new()
+        .filename(&path)
+        .create_if_missing(true)
+        .busy_timeout(std::time::Duration::ZERO);
+    let mut holder = options.connect().await.expect("connect");
+    holder.execute("CREATE TABLE t (x INTEGER)").await.expect("table");
+    holder.execute("BEGIN EXCLUSIVE").await.expect("lock");
+    let mut writer = options.connect().await.expect("connect");
+    let error = writer
+        .execute("INSERT INTO t VALUES (1)")
+        .await
+        .expect_err("the file is locked");
+    drop((holder, writer));
+    let _ = std::fs::remove_file(&path);
+    laravel::Error::from(error)
+}
+
+#[laravel::test(app = common::create)]
+async fn a_deadlocked_delivery_is_retried(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    if laravel::db::default_connection()?.driver() != laravel::db::Driver::Sqlite {
+        return Ok(());
+    }
+    let ann = common::user("Ann").await?;
+    let pending = std::sync::Arc::new(std::sync::Mutex::new(Some(busy_error().await)));
+    laravel::db::manager().before_executing(move |query| {
+        if !query.read
+            && query.sql.contains("notification_inbox_items")
+            && let Some(error) = pending.lock().expect("lock").take()
+        {
+            return Err(error);
+        }
+        Ok(())
+    });
+
+    notifications()
+        .await?
+        .send(SendNotification::new("golden.task_assigned", r(&ann)).with("task", "1"))
+        .await?;
+
+    assert_eq!(ann.unread_notification_count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn an_unknown_resolver_name_fails_the_send(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let error = error_of(
+        notifications()
+            .await?
+            .send(SendNotification::new(
+                "golden.task_assigned",
+                Recipients::using("no-such-resolver", Map::new()),
+            ))
+            .await,
+    );
+    assert!(
+        matches!(&error, NotificationsError::UnknownResolver { resolver } if resolver == "no-such-resolver"),
+        "{error:?}"
+    );
+    assert_eq!((error.code(), error.http_status()), ("unknown_resolver", 500));
+    assert!(error.to_string().contains("no-such-resolver"));
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn recipients_load_in_one_query_per_model_not_one_each(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mut users = Vec::new();
+    for name in ["A", "B", "C", "D", "E"] {
+        users.push(r(&common::user(name).await?));
+    }
+    let reads = common::record_reads();
+    notifications()
+        .await?
+        .send(SendNotification::new("golden.task_assigned", users).with("task", "1"))
+        .await?;
+    let reads = reads.lock().expect("lock").clone();
+    let loads = reads.iter().filter(|sql| sql.contains("from users")).count();
+    assert!(loads <= 2, "{loads} user loads: {reads:#?}");
+    Ok(())
+}
+
+static CREATED_SEEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+async fn count_created(
+    _event: laravel::event::Event<notifications_for_rust_laravel::events::InboxItemCreated>,
+) -> laravel::Result<()> {
+    CREATED_SEEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+fn create_listening() -> Application {
+    common::configure_with(common::provider(), &[])
+        .with_events(|events, _| {
+            events.listen(count_created);
+        })
+        .create()
+}
+
+#[laravel::test(app = create_listening)]
+async fn events_wait_for_the_commit_and_vanish_on_rollback(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let reference = r(&ann);
+    let rolled_back: laravel::Result<()> = laravel::db::transaction(async move |_| {
+        notifications()
+            .await?
+            .send(SendNotification::new("golden.task_assigned", reference).with("task", "1"))
+            .await?;
+        Err(laravel::Error::msg("roll back"))
+    })
+    .await;
+    assert!(rolled_back.is_err());
+    assert_eq!(
+        CREATED_SEEN.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a rolled-back item fired its event"
+    );
+    notifications()
+        .await?
+        .send(SendNotification::new("golden.task_assigned", r(&ann)).with("task", "2"))
+        .await?;
+    assert_eq!(CREATED_SEEN.load(std::sync::atomic::Ordering::SeqCst), 1);
+    Ok(())
+}

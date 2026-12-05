@@ -302,3 +302,17 @@ pub fn php_json(value: &Value) -> String {
 pub fn at(value: &str) -> Timestamp {
     notifications_for_rust_laravel::time::parse_utc(value).expect("a UTC time")
 }
+
+/// Records the SQL of every read from now on, for query-shape checks.
+pub fn record_reads() -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
+    let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&reads);
+    laravel::db::listen(move |query| {
+        if query.read {
+            seen.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(query.sql.replace(['`', '"'], ""));
+        }
+    });
+    reads
+}

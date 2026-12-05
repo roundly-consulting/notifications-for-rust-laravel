@@ -1,7 +1,7 @@
 //! The inbox: one recipient's items, filtered and paged, and its mutations (PHP `InboxQueries`,
 //! `InboxHandle` reads and the `Inbox/*` actions).
 
-use laravel::db::Builder;
+use laravel::db::{self, Builder, col};
 use laravel::pagination::Paginator;
 use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -86,6 +86,22 @@ pub struct ContextCount {
     pub label: String,
     /// Unread items.
     pub unread_count: i64,
+}
+
+/// A cursor page of an inbox, newest first (PHP `cursorPaginate`). Serializes like a Laravel
+/// cursor paginator: `data`, `per_page`, `next_cursor`, `prev_cursor`.
+#[derive(Clone, Debug, Serialize)]
+pub struct InboxCursorPage {
+    /// The items (re-checked when `NOTIFICATIONS_INBOX_RECHECK` is on, so a page may hold fewer).
+    #[serde(rename = "data")]
+    pub items: Vec<InboxItem>,
+    /// The page size asked for.
+    pub per_page: u64,
+    /// The cursor of the next (older) page, `None` on the last one.
+    pub next_cursor: Option<String>,
+    /// The cursor of the previous (newer) page, `None` on the first one.
+    #[serde(rename = "prev_cursor")]
+    pub previous_cursor: Option<String>,
 }
 
 /// The inbox counts.
@@ -192,6 +208,29 @@ pub(crate) async fn paginate(
     Ok(Paginator::new(items, total, per_page, current))
 }
 
+/// A cursor page after (or before) `cursor`; `None` starts at the newest item.
+pub(crate) async fn cursor_paginate(
+    recipient: &Host,
+    filter: &InboxFilter,
+    per_page: u64,
+    cursor: Option<String>,
+) -> Result<InboxCursorPage> {
+    // A missing cursor is the first page, never the request's `?cursor=` (the handle is not HTTP).
+    let paginator = listing(&recipient.reference(), filter)
+        .cursor_paginate(per_page)
+        .cursor(Some(cursor.unwrap_or_default()))
+        .await?;
+    let next_cursor = paginator.next_cursor();
+    let previous_cursor = paginator.previous_cursor();
+    let items = recheck(paginator.into_items(), recipient).await?;
+    Ok(InboxCursorPage {
+        items,
+        per_page,
+        next_cursor,
+        previous_cursor,
+    })
+}
+
 /// Up to `limit` items.
 pub(crate) async fn get(recipient: &Host, filter: &InboxFilter, limit: Option<u64>) -> Result<Vec<InboxItem>> {
     let limit =
@@ -236,41 +275,43 @@ pub(crate) async fn counts(recipient: &ModelRef) -> Result<InboxCounts> {
     let base = || of(recipient).filter(InboxItem::archived_at.is_null());
     let unread = i64::try_from(base().filter(InboxItem::read_at.is_null()).count().await?).unwrap_or(i64::MAX);
     let total = i64::try_from(base().count().await?).unwrap_or(i64::MAX);
-    let rows = base()
-        .filter(InboxItem::read_at.is_null())
-        .filter(InboxItem::context_key.is_not_null())
-        .order_by(InboxItem::context_key)
+    // Grouped in the database, one label read per context (PHP `selectRaw … groupBy` and
+    // `labels()`): a polled endpoint never loads the inbox's history.
+    let Some(recipient_id) = int_key(&recipient.id) else {
+        return Ok(InboxCounts {
+            unread,
+            total,
+            contexts: Vec::new(),
+        });
+    };
+    let table = || {
+        db::table("notification_inbox_items")
+            .filter(col("recipient_type").eq(recipient.kind.clone()))
+            .filter(col("recipient_id").eq(recipient_id))
+            .filter(col("deleted_at").is_null())
+    };
+    let groups: Vec<(String, i64)> = table()
+        .filter(col("archived_at").is_null())
+        .filter(col("read_at").is_null())
+        .filter(col("context_key").is_not_null())
+        .select((col("context_key"), col("*").count().alias("unread_count")))
+        .group_by(["context_key"])
+        .order_by(col("context_key"))
         .get()
         .await?;
-    let mut contexts: Vec<ContextCount> = Vec::new();
-    for row in rows {
-        let Some(key) = row.context_key else { continue };
-        match contexts.iter_mut().find(|count| count.key == key) {
-            Some(count) => count.unread_count += 1,
-            None => contexts.push(ContextCount {
-                label: key.clone(),
-                key,
-                unread_count: 1,
-            }),
-        }
-    }
-    if !contexts.is_empty() {
-        let keys: Vec<String> = contexts.iter().map(|count| count.key.clone()).collect();
-        let labelled = of(recipient)
-            .filter(InboxItem::context_key.is_in(keys))
-            .order_by(InboxItem::last_event_at.desc())
-            .order_by(InboxItem::id.desc())
-            .get()
+    let mut contexts = Vec::with_capacity(groups.len());
+    for (key, unread_count) in groups {
+        let label: Option<Option<String>> = table()
+            .filter(col("context_key").eq(key.clone()))
+            .order_by(col("last_event_at").desc())
+            .order_by(col("id").desc())
+            .value::<Option<String>>(col("context_label"))
             .await?;
-        for count in &mut contexts {
-            if let Some(label) = labelled
-                .iter()
-                .find(|row| row.context_key.as_deref() == Some(count.key.as_str()))
-                .and_then(|row| row.context_label.clone())
-            {
-                count.label = label;
-            }
-        }
+        contexts.push(ContextCount {
+            label: label.flatten().unwrap_or_else(|| key.clone()),
+            key,
+            unread_count,
+        });
     }
     Ok(InboxCounts {
         unread,

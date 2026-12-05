@@ -14,7 +14,7 @@ use crate::data::{SendNotification, SendResult};
 use crate::enums::{CancelReason, Channel, DigestFrequency, ReminderStatus};
 use crate::error::Result;
 use crate::host::{Context, require};
-use crate::inbox::{self, InboxCounts, InboxFilter, InboxStatus};
+use crate::inbox::{self, InboxCounts, InboxCursorPage, InboxFilter, InboxStatus};
 use crate::models::{InboxItem, NotificationReminder};
 use crate::preferences::{
     self, ChannelPreference, DigestPreferenceData, PreferenceRow, PreferencesOverview, PreferencesUpdate,
@@ -132,6 +132,23 @@ impl InboxHandle {
             &self.filter,
             inbox::per_page(per_page),
             page,
+        )
+        .await
+    }
+
+    /// A cursor page, newest first (`per_page` clamped like [`Self::paginate`]): `cursor` is a
+    /// page's `next_cursor` or `previous_cursor`, `None` the newest page. Cheaper than
+    /// [`Self::paginate`] on a long inbox: no count and no offset.
+    ///
+    /// # Errors
+    ///
+    /// Fails for an unregistered recipient, or on a database error.
+    pub async fn cursor_paginate(&self, per_page: Option<i64>, cursor: Option<&str>) -> Result<InboxCursorPage> {
+        inbox::cursor_paginate(
+            &require(&self.recipient).await?,
+            &self.filter,
+            inbox::per_page(per_page),
+            cursor.map(str::to_owned),
         )
         .await
     }

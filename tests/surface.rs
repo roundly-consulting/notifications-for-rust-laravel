@@ -294,3 +294,60 @@ async fn closure_recipients_resolve_at_send_time_and_never_store(app: Applicatio
     assert!(error.is_err());
     Ok(())
 }
+
+#[laravel::model::model(table = "users", morph = "User")]
+struct Formal {
+    id: i64,
+    name: Option<String>,
+}
+
+#[notifications_for_rust_laravel::async_trait]
+impl notifications_for_rust_laravel::host::NotificationModel for Formal {
+    fn notification_name(&self) -> Option<String> {
+        Some("Dr. Ann Smith".to_owned())
+    }
+}
+
+#[laravel::test(app = common::create)]
+async fn the_greeting_uses_the_models_notification_name(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let formal = Formal::query().find(ann.id).await?.expect("the user as Formal");
+    assert_eq!(formal.name.as_deref(), Some("Ann"));
+    let formal = notifications_for_rust_laravel::host::host(formal);
+    let greeting = notifications_for_rust_laravel::mail::greeting(&formal);
+    assert!(greeting.contains("Dr. Ann Smith"), "{greeting}");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn cursor_pages_walk_the_inbox_newest_first(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    for _ in 0..3 {
+        InboxItem::factory().for_recipient(&r(&ann)).create().await?;
+    }
+    let inbox = ann.inbox();
+    let first = inbox.cursor_paginate(Some(2), None).await?;
+    assert_eq!((first.items.len(), first.per_page), (2, 2));
+    assert!(first.previous_cursor.is_none());
+    let next = first.next_cursor.clone().expect("a next page");
+    let second = inbox.cursor_paginate(Some(2), Some(&next)).await?;
+    assert_eq!(second.items.len(), 1);
+    assert!(second.next_cursor.is_none() && second.previous_cursor.is_some());
+    assert!(first.items[1].id > second.items[0].id, "older items on the later page");
+    let json = serde_json::to_value(&second)?;
+    assert!(
+        json.get("data").is_some() && json.get("prev_cursor").is_some(),
+        "{json}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_stored_spec_whose_resolver_is_gone_stays_storable() {
+    let stored = json!({"kind": "using", "resolver": "gone", "args": {"a": 1}});
+    let spec = Recipients::from_stored(&stored);
+    assert_eq!(spec.to_stored().ok(), Some(stored));
+    assert_eq!(spec, Recipients::from_stored(&spec.to_stored().unwrap_or_default()));
+}
