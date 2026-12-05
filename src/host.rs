@@ -186,9 +186,20 @@ type Loader = Arc<dyn Fn(i64) -> BoxFuture<'static, laravel::Result<Option<Host>
 pub struct HostModels {
     loaders: Arc<RwLock<HashMap<String, Loader>>>,
     listers: Arc<RwLock<HashMap<String, Lister>>>,
+    batches: Arc<RwLock<HashMap<String, Batch>>>,
 }
 
-type Lister = Arc<dyn Fn() -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
+/// A page of rows after a key (keyset order), at most `limit`.
+type Lister = Arc<dyn Fn(Option<i64>, u64) -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
+
+/// The rows with these keys, in one query.
+type Batch = Arc<dyn Fn(Vec<i64>) -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
+
+/// Rows read per page by [`HostModels::all`] and the backfill (PHP `chunkById(200)`).
+pub(crate) const PAGE: u64 = 200;
+
+/// Keys bound per batch load, well under every driver's parameter limit.
+const BATCH: usize = 1_000;
 
 impl fmt::Debug for HostModels {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -210,16 +221,56 @@ impl HostModels {
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(M::META.morph.to_owned(), loader);
-        let lister: Lister =
-            Arc::new(|| Box::pin(async move { Ok(query::<M>().get().await?.into_iter().map(host).collect()) }));
+        let lister: Lister = Arc::new(|after, limit| {
+            Box::pin(async move {
+                let mut rows = query::<M>().order_by(M::META.key.asc()).limit(limit);
+                if let Some(after) = after {
+                    rows = rows.filter(M::META.key.gt(after));
+                }
+                Ok(rows.get().await?.into_iter().map(host).collect())
+            })
+        });
+        let batch: Batch = Arc::new(|ids| {
+            Box::pin(async move {
+                Ok(query::<M>()
+                    .filter(M::META.key.is_in(ids))
+                    .get()
+                    .await?
+                    .into_iter()
+                    .map(host)
+                    .collect())
+            })
+        });
+        self.batches
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(M::META.morph.to_owned(), batch);
         self.listers
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(M::META.morph.to_owned(), lister);
     }
 
-    /// Every row of the model registered under `morph` (a backfill's subjects).
+    /// Every row of the model registered under `morph`, read a page at a time.
     pub async fn all(&self, morph: &str) -> Result<Vec<Host>> {
+        let mut all = Vec::new();
+        let mut after = None;
+        loop {
+            let page = self.page(morph, after, PAGE).await?;
+            let Some(last) = page.last() else { break };
+            after = int_key(&last.reference().id);
+            let full = u64::try_from(page.len()).unwrap_or(u64::MAX) >= PAGE;
+            all.extend(page);
+            if !full || after.is_none() {
+                break;
+            }
+        }
+        Ok(all)
+    }
+
+    /// Up to `limit` rows of the model registered under `morph`, by key, after the key `after`
+    /// (a backfill walks its subjects this way).
+    pub async fn page(&self, morph: &str, after: Option<i64>, limit: u64) -> Result<Vec<Host>> {
         let lister = self
             .listers
             .read()
@@ -227,9 +278,38 @@ impl HostModels {
             .get(morph)
             .cloned();
         match lister {
-            Some(lister) => lister().await.map_err(NotificationsError::from),
+            Some(lister) => lister(after, limit).await.map_err(NotificationsError::from),
             None => Ok(Vec::new()),
         }
+    }
+
+    /// Loads every model `references` name, one query per morph and per 1,000 keys; unknown
+    /// morphs, non-bigint keys and gone rows are left out. Keyed by [`identity`].
+    pub async fn load_many(&self, references: &[ModelRef]) -> Result<HashMap<String, Host>> {
+        let mut by_morph: HashMap<&str, Vec<i64>> = HashMap::new();
+        for reference in references {
+            if let Some(id) = int_key(&reference.id) {
+                by_morph.entry(reference.kind.as_str()).or_default().push(id);
+            }
+        }
+        let mut loaded = HashMap::new();
+        for (morph, mut ids) in by_morph {
+            ids.sort_unstable();
+            ids.dedup();
+            let batch = self
+                .batches
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(morph)
+                .cloned();
+            let Some(batch) = batch else { continue };
+            for chunk in ids.chunks(BATCH) {
+                for model in batch(chunk.to_vec()).await.map_err(NotificationsError::from)? {
+                    loaded.insert(identity(&model.reference()), model);
+                }
+            }
+        }
+        Ok(loaded)
     }
 
     /// Whether `morph` is registered.

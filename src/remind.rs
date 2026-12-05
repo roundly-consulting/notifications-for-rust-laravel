@@ -851,16 +851,21 @@ pub(crate) async fn fire_due(kind: Option<ReminderKind>) -> Result<(u64, u64)> {
     let (mut reminders, mut escalations) = (0, 0);
     for row in rows {
         if row.kind == ReminderKind::Escalation {
-            escalations += u64::from(
-                Box::pin(fire_escalation(row.id, &types, &models))
-                    .await
-                    .unwrap_or(false),
-            );
+            escalations += u64::from(reported(Box::pin(fire_escalation(row.id, &types, &models)).await));
         } else {
-            reminders += u64::from(Box::pin(fire_reminder(row.id, &types, &models)).await.unwrap_or(false));
+            reminders += u64::from(reported(Box::pin(fire_reminder(row.id, &types, &models)).await));
         }
     }
     Ok((reminders, escalations))
+}
+
+/// Whether a fire went out; a failure is reported and counts as not fired (the row's own
+/// attempts and lease retry it).
+fn reported(fired: Result<bool>) -> bool {
+    fired.unwrap_or_else(|error| {
+        laravel::report(error);
+        false
+    })
 }
 
 /// Frees rows whose worker died.

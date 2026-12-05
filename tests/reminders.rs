@@ -564,3 +564,22 @@ async fn stale_rows_are_cancelled_at_fire_time_with_their_reason(app: Applicatio
     }
     Ok(())
 }
+
+#[laravel::test(app = create)]
+async fn backfill_walks_the_subjects_a_page_at_a_time(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 06:00:00"));
+    let ann = common::user("Ann").await?;
+    for title in ["A", "B", "C"] {
+        common::task(title, Some(&ann), Some(at("2026-04-10 09:00:00"))).await?;
+    }
+    NotificationReminder::query().delete().await?;
+    let reads = common::record_reads();
+    assert_eq!(notifications().await?.backfill_reminders("tasks.due").await?, 3);
+    let reads = reads.lock().expect("lock").clone();
+    let pages: Vec<&String> = reads.iter().filter(|sql| sql.contains("from tasks ")).collect();
+    assert_ne!(pages.len(), 0, "{reads:?}");
+    for sql in pages {
+        assert!(sql.contains("limit"), "the subjects are read in pages: {sql}");
+    }
+    Ok(())
+}
