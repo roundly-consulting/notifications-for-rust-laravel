@@ -79,13 +79,18 @@ impl NotificationsServiceProvider {
         self
     }
 
-    /// Registers `M` as a subject: deleting one cancels its reminders and archives or deletes its
-    /// items (`NOTIFICATIONS_INBOX_ON_SUBJECT_DELETED`), like PHP's `IsNotificationSubject`.
+    /// Registers `M` as a subject: deleting or trashing one (an update that sets `deleted_at`)
+    /// cancels its reminders and archives or deletes its items
+    /// (`NOTIFICATIONS_INBOX_ON_SUBJECT_DELETED`), like PHP's `IsNotificationSubject`.
     #[must_use]
     pub fn subject<M: NotificationModel>(mut self) -> Self {
         self = self.model::<M>();
+        // Inside the host's transaction, like PHP's `deleted` hook: a failing cleanup rolls the
+        // delete back instead of failing after the commit.
         self.listeners.push(Arc::new(|app: &mut Registrar| {
-            app.events().listen(listeners::deleted::<M>);
+            app.events()
+                .listen_at_dispatch(listeners::deleted::<M>)
+                .listen_at_dispatch(listeners::trashed::<M>);
         }));
         self
     }

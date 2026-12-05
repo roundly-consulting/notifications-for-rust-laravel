@@ -1,5 +1,7 @@
 //! The package's events, with the PHP twin's names and payloads. Host models travel as
-//! [`ModelRef`]s. They are dispatched at once, like the PHP events.
+//! [`ModelRef`]s. Listeners run after the surrounding transaction commits and never after a
+//! rollback, like the PHP events (`ShouldDispatchAfterCommit`); outside a transaction they run at
+//! once.
 
 use laravel::event::Event;
 use laravel::time::Timestamp;
@@ -11,7 +13,6 @@ use crate::models::{DigestRun, InboxItem, NotificationDelivery, NotificationRemi
 
 /// A digest went out.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct DigestSent {
     /// The run.
     pub run: DigestRun,
@@ -21,7 +22,6 @@ pub struct DigestSent {
 
 /// An escalation level fired.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct EscalationFired {
     /// The escalation row.
     pub reminder: NotificationReminder,
@@ -29,7 +29,6 @@ pub struct EscalationFired {
 
 /// An inbox item was archived.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct InboxItemArchived {
     /// The item.
     pub item: InboxItem,
@@ -37,7 +36,6 @@ pub struct InboxItemArchived {
 
 /// An inbox item was created.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct InboxItemCreated {
     /// The item.
     pub item: InboxItem,
@@ -45,7 +43,6 @@ pub struct InboxItemCreated {
 
 /// Inbox items were marked read.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct InboxItemsRead {
     /// Whose.
     pub recipient: ModelRef,
@@ -55,7 +52,6 @@ pub struct InboxItemsRead {
 
 /// An inbox item was unarchived.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct InboxItemUnarchived {
     /// The item.
     pub item: InboxItem,
@@ -63,7 +59,6 @@ pub struct InboxItemUnarchived {
 
 /// An event collapsed into an existing inbox item.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct InboxItemUpdated {
     /// The item.
     pub item: InboxItem,
@@ -73,7 +68,6 @@ pub struct InboxItemUpdated {
 
 /// A mail failed for good.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct NotificationMailFailed {
     /// The delivery.
     pub delivery: NotificationDelivery,
@@ -83,7 +77,6 @@ pub struct NotificationMailFailed {
 
 /// A mail is held for quiet hours.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct NotificationMailHeld {
     /// The delivery.
     pub delivery: NotificationDelivery,
@@ -93,7 +86,6 @@ pub struct NotificationMailHeld {
 
 /// A mail went out.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct NotificationMailSent {
     /// The delivery.
     pub delivery: NotificationDelivery,
@@ -101,7 +93,6 @@ pub struct NotificationMailSent {
 
 /// A mail was not sent: an address is on the suppression list.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct NotificationMailSuppressed {
     /// The recipient.
     pub recipient: ModelRef,
@@ -115,7 +106,6 @@ pub struct NotificationMailSuppressed {
 
 /// A mail hit the rate limit.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct NotificationMailThrottled {
     /// The delivery.
     pub delivery: NotificationDelivery,
@@ -127,7 +117,6 @@ pub struct NotificationMailThrottled {
 
 /// A user changed a preference.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct NotificationPreferenceChanged {
     /// The user.
     pub user: ModelRef,
@@ -141,7 +130,6 @@ pub struct NotificationPreferenceChanged {
 
 /// A recipient was skipped (`no_access`).
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct RecipientSkipped {
     /// The type key.
     pub kind: String,
@@ -153,7 +141,6 @@ pub struct RecipientSkipped {
 
 /// A reminder was cancelled.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct ReminderCancelled {
     /// The reminder.
     pub reminder: NotificationReminder,
@@ -161,7 +148,6 @@ pub struct ReminderCancelled {
 
 /// A reminder fired.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct ReminderFired {
     /// The reminder.
     pub reminder: NotificationReminder,
@@ -169,7 +155,6 @@ pub struct ReminderFired {
 
 /// A reminder moved.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct ReminderRescheduled {
     /// The reminder.
     pub reminder: NotificationReminder,
@@ -177,7 +162,6 @@ pub struct ReminderRescheduled {
 
 /// A reminder was scheduled.
 #[derive(Debug, Clone, Event)]
-#[event(at_dispatch)]
 pub struct ReminderScheduled {
     /// The reminder.
     pub reminder: NotificationReminder,
