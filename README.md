@@ -31,7 +31,6 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 ```bash
 cargo add notifications-for-rust-laravel
 cargo add options-for-rust-laravel   # its provider stores the preferences
-cargo add package-toolkit-for-rust-laravel   # ModelRef
 ```
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
@@ -63,7 +62,7 @@ Send one, then read the recipient's inbox:
 
 ```rust
 use notifications_for_rust_laravel::{ReceivesNotifications, SendNotification, notifications};
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use notifications_for_rust_laravel::ModelRef;
 
 notifications().await?
     .send(SendNotification::new("tasks.assigned", ModelRef::of(&ann)).by(ModelRef::of(&bob)).with("task", "T-1"))

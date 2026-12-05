@@ -7,6 +7,7 @@ use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use futures_util::future::BoxFuture;
+use laravel::auth::{Ability, Authorizable};
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::database::query;
@@ -168,15 +169,7 @@ pub fn identity(reference: &ModelRef) -> String {
 /// The bigint key of a reference: integers, and canonical integer strings (`"5"`, never `"05"`).
 #[must_use]
 pub fn int_key(key: &RefKey) -> Option<i64> {
-    match key {
-        RefKey::Int(id) => Some(*id),
-        RefKey::String(id) => {
-            let canonical = !id.is_empty()
-                && (id == "0" || (!id.starts_with('0') && !id.starts_with("-0")))
-                && id.trim_start_matches('-').bytes().all(|byte| byte.is_ascii_digit());
-            canonical.then(|| id.parse().ok()).flatten()
-        }
-    }
+    key.as_int()
 }
 
 type Loader = Arc<dyn Fn(i64) -> BoxFuture<'static, laravel::Result<Option<Host>>> + Send + Sync>;
@@ -187,6 +180,22 @@ pub struct HostModels {
     loaders: Arc<RwLock<HashMap<String, Loader>>>,
     listers: Arc<RwLock<HashMap<String, Lister>>>,
     batches: Arc<RwLock<HashMap<String, Batch>>>,
+    policies: Arc<RwLock<HashMap<String, HashMap<String, Policy>>>>,
+}
+
+/// A subject's policy ability for one recipient model: `None` when the models aren't the
+/// registered types.
+type Policy = Arc<dyn Fn(&Host, &Host) -> Option<BoxFuture<'static, laravel::Result<bool>>> + Send + Sync>;
+
+/// What the default access check finds for a recipient and a subject (PHP `Gate::forUser()->inspect()`).
+pub(crate) enum PolicyVerdict {
+    /// The subject's policy ability decided.
+    Decided(bool),
+    /// The subject has a policy, but none for this recipient's model: denied, like a Gate whose
+    /// policy method doesn't take this user type.
+    OtherRecipient,
+    /// The subject has no policy at all.
+    Missing,
 }
 
 /// A page of rows after a key (keyset order), at most `limit`.
@@ -214,6 +223,54 @@ impl fmt::Debug for HostModels {
 }
 
 impl HostModels {
+    /// Registers `ability` as the access check of subject `S` for recipient `U`: the PHP default
+    /// `canAccess` (the Gate ability `notifications.access.ability` on the subject).
+    pub fn register_policy<U, S, A, M>(&self, ability: A)
+    where
+        U: NotificationModel + Authorizable,
+        S: NotificationModel,
+        A: for<'a> Ability<U, &'a S, M> + 'static,
+        M: 'static,
+    {
+        let policy: Policy = Arc::new(move |recipient: &Host, subject: &Host| {
+            let recipient = downcast::<U>(recipient)?.clone();
+            let subject = downcast::<S>(subject)?.clone();
+            Some(Box::pin(async move { recipient.can(ability, &subject).await }))
+        });
+        self.policies
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(S::META.morph.to_owned())
+            .or_default()
+            .insert(U::META.morph.to_owned(), policy);
+    }
+
+    /// Whether subject `morph` has a policy registered.
+    #[must_use]
+    pub fn has_policy(&self, morph: &str) -> bool {
+        self.policies
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(morph)
+    }
+
+    /// Runs the subject's policy ability for `recipient`.
+    pub(crate) async fn check_policy(&self, recipient: &Host, subject: &Host) -> Result<PolicyVerdict> {
+        let check = {
+            let policies = self.policies.read().unwrap_or_else(PoisonError::into_inner);
+            let Some(by_recipient) = policies.get(&subject.reference().kind) else {
+                return Ok(PolicyVerdict::Missing);
+            };
+            by_recipient
+                .get(&recipient.reference().kind)
+                .and_then(|policy| policy(recipient, subject))
+        };
+        match check {
+            Some(check) => Ok(PolicyVerdict::Decided(check.await?)),
+            None => Ok(PolicyVerdict::OtherRecipient),
+        }
+    }
+
     /// Registers `M` under its morph name.
     pub fn register<M: NotificationModel>(&self) {
         let loader: Loader = Arc::new(|id| Box::pin(async move { Ok(query::<M>().find(id).await?.map(host)) }));
@@ -363,7 +420,7 @@ impl HostModels {
 
     /// The registry in the container, or an empty one outside an application.
     pub async fn current() -> Self {
-        laravel::resolve::<Self>()
+        package_toolkit_for_rust_laravel::app::resolve::<Self>()
             .await
             .map_or_default(|models| (*models).clone())
     }

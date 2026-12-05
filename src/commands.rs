@@ -108,8 +108,8 @@ pub(crate) struct Finding {
     pub(crate) message: String,
 }
 
-/// The setup checks (PHP `Doctor::run`, minus what has no Rust meaning: options key types, Gate
-/// policies, interop, the auth user model).
+/// The setup checks (PHP `Doctor::run`, minus what has no Rust meaning: options key types,
+/// interop, the auth user model).
 pub(crate) async fn findings() -> Vec<Finding> {
     let config = NotificationsConfig::current();
     let mut findings = Vec::new();
@@ -147,6 +147,17 @@ pub(crate) async fn findings() -> Vec<Finding> {
                 "error",
                 format!(
                     "Type [{}]: its subject [{subject}] is not a registered host model.",
+                    kind.key()
+                ),
+            );
+        } else if let Some(subject) = kind.subject()
+            && !models.has_policy(subject)
+        {
+            push(
+                "warning",
+                format!(
+                    "Type [{}]: {subject} has no policy registered (NotificationsServiceProvider::policy) — unless the type \
+                     writes its own can_access, the first send fails.",
                     kind.key()
                 ),
             );

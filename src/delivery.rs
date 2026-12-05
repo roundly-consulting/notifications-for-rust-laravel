@@ -172,21 +172,21 @@ impl ThrottlesMail for DefaultMailThrottle {
 }
 
 async fn address_resolver() -> Arc<dyn ResolvesMailAddress> {
-    match laravel::resolve::<dyn ResolvesMailAddress>().await {
+    match package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesMailAddress>().await {
         Ok(resolver) => Arc::from(resolver),
         Err(_) => Arc::new(ModelMailAddress),
     }
 }
 
 async fn suppression_list() -> Arc<dyn SuppressionList> {
-    match laravel::resolve::<dyn SuppressionList>().await {
+    match package_toolkit_for_rust_laravel::app::resolve::<dyn SuppressionList>().await {
         Ok(list) => Arc::from(list),
         Err(_) => Arc::new(NullSuppressionList),
     }
 }
 
 async fn throttle() -> Arc<dyn ThrottlesMail> {
-    match laravel::resolve::<dyn ThrottlesMail>().await {
+    match package_toolkit_for_rust_laravel::app::resolve::<dyn ThrottlesMail>().await {
         Ok(throttle) => Arc::from(throttle),
         Err(_) => Arc::new(DefaultMailThrottle),
     }

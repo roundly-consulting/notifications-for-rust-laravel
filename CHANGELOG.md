@@ -8,6 +8,10 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 
 ### Added
 
+- `NotificationsServiceProvider::policy::<User, Task, _, _>(TaskPolicy::view)`: the default access
+  check asks a subject's `#[policy]` ability (PHP's `notifications.access.ability`); the doctor warns
+  about a subject without one.
+- `ModelRef`, `RefKey` and `RenderReference` re-exported at the crate root.
 - The Laravel Rust twin of `notifications-for-laravel` 1.4.0, on the same tables and wire formats:
   typed notification types, a per-user inbox with collapsing windows and contexts, leading and
   trailing mail with folding, quiet hours, daily and weekly digests, reminders before, after or at
@@ -31,6 +35,8 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 
 ### Fixed
 
+- `notifications()` and the container lookups return an error outside an application instead of
+  panicking; a negative key spelled as a string (`"-5"`) is refused like `"05"`.
 - Trashing a subject (an update that sets `deleted_at`) forgets its items and reminders, and the
   cleanup runs inside the host's transaction, so a failure rolls the delete back.
 - `counts()` groups in the database instead of loading the inbox.

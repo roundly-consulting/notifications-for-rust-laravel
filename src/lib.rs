@@ -70,6 +70,8 @@ pub use inbox::{ContextCount, InboxCounts, InboxCursorPage, InboxFilter, InboxSt
 pub use manager::NotificationsManager;
 /// `#[async_trait]`, for implementing [`types::NotificationType`] and the resolver traits.
 pub use package_toolkit_for_rust_laravel::async_trait;
+/// Host references, as the API takes them.
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 pub use provider::NotificationsServiceProvider;
 pub use recipients::Recipients;
 pub use reminders::Reminder;
@@ -83,9 +85,10 @@ pub const NAMESPACE: &str = "notifications";
 ///
 /// # Errors
 ///
-/// Fails outside an application, or before the provider registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside an
+/// application, or an error before the provider registered.
 pub async fn notifications() -> laravel::Result<Inject<dyn NotificationsApi>> {
-    laravel::resolve::<dyn NotificationsApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn NotificationsApi>().await
 }
 
 /// The current moment on whole seconds (the framework clock, so a test's travel applies): the

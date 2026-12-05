@@ -174,7 +174,7 @@ pub fn valid_timezone(name: &str) -> bool {
 
 /// The recipient's timezone through the bound resolver.
 pub async fn timezone_of(recipient: &Host) -> Result<String> {
-    match laravel::resolve::<dyn ResolvesTimezone>().await {
+    match package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesTimezone>().await {
         Ok(resolver) => resolver.timezone(recipient).await,
         Err(_) => DefaultTimezoneResolver.timezone(recipient).await,
     }

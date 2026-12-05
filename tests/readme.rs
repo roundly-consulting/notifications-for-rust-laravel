@@ -8,7 +8,7 @@ use notifications_for_rust_laravel::{
     Channel, NotificationsServiceProvider, ReceivesNotifications, SendNotification, TypeBuilder, notifications,
 };
 
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use notifications_for_rust_laravel::ModelRef;
 
 use common::User;
 

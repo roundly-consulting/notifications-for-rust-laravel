@@ -15,7 +15,7 @@ use crate::NAMESPACE;
 use crate::config::NotificationsConfig;
 use crate::enums::{Channel, MailStrategy, Priority};
 use crate::error::{NotificationsError, Result, TypeProblem};
-use crate::host::{Context, ContextReference, Host, NotificationModel, downcast};
+use crate::host::{Context, ContextReference, Host, HostModels, NotificationModel, PolicyVerdict, downcast};
 use crate::reminders::ReminderRule;
 use crate::time::Duration;
 
@@ -160,6 +160,22 @@ impl MailContent {
     }
 }
 
+/// The default access check (PHP `NotificationType::canAccess`): yes without a subject, else the
+/// subject's registered policy ability.
+async fn default_access(key: &str, recipient: &Host, subject: Option<&Host>) -> Result<bool> {
+    let Some(subject) = subject else {
+        return Ok(true);
+    };
+    match HostModels::current().await.check_policy(recipient, subject).await? {
+        PolicyVerdict::Decided(allowed) => Ok(allowed),
+        PolicyVerdict::OtherRecipient => Ok(false),
+        PolicyVerdict::Missing => Err(NotificationsError::MissingAccessCheck {
+            kind: key.to_owned(),
+            subject: subject.reference().kind,
+        }),
+    }
+}
+
 /// A notification type (the PHP `NotificationType`). Only [`key`](Self::key) and
 /// [`title`](Self::title) are required; a type with a subject must also implement
 /// [`can_access`](Self::can_access).
@@ -229,18 +245,14 @@ pub trait NotificationType: Send + Sync + 'static {
         None
     }
 
-    /// Whether `recipient` may see `subject`. Without a subject: yes. With one, implement it:
-    /// the default fails with [`NotificationsError::MissingAccessCheck`] (Laravel Rust has no
-    /// generic policy lookup).
+    /// Whether `recipient` may see `subject`. Without a subject: yes. With one, the default asks
+    /// the subject's policy ability, registered with
+    /// [`NotificationsServiceProvider::policy`](crate::NotificationsServiceProvider::policy) (PHP:
+    /// the Gate ability `notifications.access.ability` on the subject). A subject with a policy
+    /// for other recipient models only denies this one; a subject with no policy fails with
+    /// [`NotificationsError::MissingAccessCheck`], so override this or register a policy.
     async fn can_access(&self, recipient: &Host, subject: Option<&Host>) -> Result<bool> {
-        let _ = recipient;
-        match subject {
-            None => Ok(true),
-            Some(subject) => Err(NotificationsError::MissingAccessCheck {
-                kind: self.key().to_owned(),
-                subject: subject.reference().kind,
-            }),
-        }
+        default_access(self.key(), recipient, subject).await
     }
 
     /// Whether a soft-deleted subject still notifies.
@@ -457,13 +469,7 @@ impl NotificationType for DefinedType {
     async fn can_access(&self, recipient: &Host, subject: Option<&Host>) -> Result<bool> {
         match &self.access {
             Some(access) => Ok(access(recipient, subject)),
-            None => match subject {
-                None => Ok(true),
-                Some(subject) => Err(NotificationsError::MissingAccessCheck {
-                    kind: self.key.clone(),
-                    subject: subject.reference().kind,
-                }),
-            },
+            None => default_access(&self.key, recipient, subject).await,
         }
     }
 
@@ -776,7 +782,7 @@ fn valid_key(key: &str) -> bool {
 impl TypeRegistry {
     /// The registry in the container, or an empty one outside an application.
     pub async fn current() -> Self {
-        laravel::resolve::<Self>()
+        package_toolkit_for_rust_laravel::app::resolve::<Self>()
             .await
             .map_or_default(|types| (*types).clone())
     }

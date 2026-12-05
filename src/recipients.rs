@@ -277,7 +277,7 @@ impl Recipients {
                     let Some(group) = models.load(group).await? else {
                         return Ok(Vec::new());
                     };
-                    let resolver = laravel::resolve::<dyn ResolvesGroupMembers>().await;
+                    let resolver = package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesGroupMembers>().await;
                     match resolver {
                         Ok(resolver) => resolver.members(&group, role.as_deref()).await?,
                         Err(_) => ContractGroupResolver.members(&group, role.as_deref()).await?,
@@ -331,7 +331,10 @@ impl From<Vec<ModelRef>> for Recipients {
 
 /// The resolver registered under `name`.
 async fn registered(name: &str) -> Option<Arc<dyn RecipientResolver>> {
-    laravel::resolve::<Resolvers>().await.ok()?.get(name)
+    package_toolkit_for_rust_laravel::app::resolve::<Resolvers>()
+        .await
+        .ok()?
+        .get(name)
 }
 
 fn storable_args(value: &Value) -> bool {

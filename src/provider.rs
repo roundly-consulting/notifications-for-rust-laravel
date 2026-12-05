@@ -4,6 +4,7 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use laravel::auth::{Ability, Authorizable};
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
@@ -103,6 +104,32 @@ impl NotificationsServiceProvider {
         self.listeners.push(Arc::new(|app: &mut Registrar| {
             app.events().listen(listeners::created::<M>);
             app.events().listen(listeners::updated::<M>);
+        }));
+        self
+    }
+
+    /// Registers `ability`, a `#[policy]` method taking the recipient `U` and the subject `S`, as
+    /// the access check of every type about an `S` that doesn't write its own
+    /// [`can_access`](NotificationType::can_access): the PHP default, the Gate ability
+    /// `notifications.access.ability` (`view`) on the subject. Register `U` and `S` themselves
+    /// with [`model`](Self::model) and [`subject`](Self::subject).
+    ///
+    /// ```ignore
+    /// NotificationsServiceProvider::new()
+    ///     .model::<User>()
+    ///     .subject::<Task>()
+    ///     .policy::<User, Task, _, _>(TaskPolicy::view)
+    /// ```
+    #[must_use]
+    pub fn policy<U, S, A, M>(mut self, ability: A) -> Self
+    where
+        U: NotificationModel + Authorizable,
+        S: NotificationModel,
+        A: for<'a> Ability<U, &'a S, M> + 'static,
+        M: 'static,
+    {
+        self.models.push(Arc::new(move |models: &HostModels| {
+            models.register_policy::<U, S, A, M>(ability);
         }));
         self
     }
