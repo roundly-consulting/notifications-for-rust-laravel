@@ -253,3 +253,62 @@ async fn a_crashed_run_is_failed_once_and_a_preview_of_nothing_is_none(app: Appl
     assert_eq!(runs().await?[0].status, DigestRunStatus::Failed);
     Ok(())
 }
+
+struct ListDown;
+
+#[async_trait]
+impl SuppressionList for ListDown {
+    async fn is_suppressed(&self, _address: &str) -> notifications_for_rust_laravel::error::Result<bool> {
+        Err(laravel::Error::msg("suppression list down").into())
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_failing_seam_retries_the_run_instead_of_stranding_it(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 06:00:00"));
+    app.swap_as(Arc::new(ListDown) as Arc<dyn SuppressionList>);
+    let mail = laravel::mail::fake();
+    let ann = common::user("Ann").await?;
+    send_news(&ann, 1, None).await?;
+    app.travel_to(at("2026-03-28 08:00:00"));
+    notifications().await?.send_due_digests().await?;
+    let run = runs().await?.remove(0);
+    assert_eq!(
+        run.status,
+        DigestRunStatus::Pending,
+        "retried, never stranded `sending`: {run:?}"
+    );
+    assert_eq!(run.attempts, 2);
+    // The next sweep makes the last attempt, then the run fails for good.
+    notifications().await?.send_due_digests().await?;
+    mail.assert_nothing_sent();
+    let run = runs().await?.remove(0);
+    assert_eq!((run.status, run.attempts), (DigestRunStatus::Failed, 3), "{run:?}");
+    let entry = NotificationDelivery::query().first().await?.expect("the parked entry");
+    assert_eq!(entry.cancel_reason, Some(CancelReason::Transport));
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_due_sweep_reads_distinct_groups_not_whole_rows(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 06:00:00"));
+    let _mail = laravel::mail::fake();
+    let ann = common::user("Ann").await?;
+    for n in 1..=3 {
+        send_news(&ann, n, None).await?;
+    }
+    app.travel_to(at("2026-03-28 08:00:00"));
+    let reads = common::record_reads();
+    notifications().await?.send_due_digests().await?;
+    let reads = reads.lock().expect("lock").clone();
+    let sweep: Vec<&String> = reads
+        .iter()
+        .filter(|sql| sql.contains("from notification_deliveries") && sql.contains("send_after"))
+        .collect();
+    assert_ne!(sweep.len(), 0, "{reads:?}");
+    for sql in sweep {
+        assert!(sql.contains("distinct"), "the sweep reads the groups only: {sql}");
+    }
+    assert_eq!(runs().await?[0].status, DigestRunStatus::Sent);
+    Ok(())
+}

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use laravel::db;
+use laravel::db::{self, col};
 use laravel::model::create;
 use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -192,22 +192,25 @@ pub(crate) async fn send_due() -> Result<u64> {
     let config = NotificationsConfig::current();
     let now = crate::now();
     let mut started = 0;
-    let due = NotificationDelivery::query()
-        .filter(NotificationDelivery::status.eq(DeliveryStatus::Digest))
-        .filter(NotificationDelivery::digest_run_id.is_null())
-        .filter(NotificationDelivery::send_after.le(now))
+    // The distinct groups only (PHP selects the four columns `distinct`): a backlog after
+    // downtime never hydrates every parked delivery.
+    let due: Vec<(String, i64, Option<DigestFrequency>, Option<String>)> = db::table("notification_deliveries")
+        .select([
+            col("recipient_type"),
+            col("recipient_id"),
+            col("digest_frequency"),
+            col("digest_period"),
+        ])
+        .distinct()
+        .filter(col("status").eq(DeliveryStatus::Digest))
+        .filter(col("digest_run_id").is_null())
+        .filter(col("send_after").le(now))
+        .filter(col("deleted_at").is_null())
         .get()
         .await?;
     let groups: BTreeSet<(String, i64, DigestFrequency, String)> = due
         .into_iter()
-        .filter_map(|row| {
-            Some((
-                row.recipient_type,
-                row.recipient_id,
-                row.digest_frequency?,
-                row.digest_period?,
-            ))
-        })
+        .filter_map(|(kind, id, frequency, period)| Some((kind, id, frequency?, period?)))
         .collect();
     let models = HostModels::current().await;
     for (kind, id, frequency, period) in groups {
@@ -340,11 +343,25 @@ pub(crate) async fn send(run_id: i64) -> Result<()> {
     if entries.is_empty() {
         return finish(&run, DigestRunStatus::Empty, None).await;
     }
-    let digest = render(&recipient, run.frequency, &entries, &models).await?;
-    let Some(address) = delivery::address_of(&recipient, None).await? else {
-        return finish(&run, DigestRunStatus::Failed, Some(CancelReason::NoAddress)).await;
+    // A failing render, address resolver or suppression list is a failed attempt, as PHP's one
+    // `try` around them: reported, then retried until `max_attempts`, never left `sending`.
+    let prepared = async {
+        let digest = render(&recipient, run.frequency, &entries, &models).await?;
+        let Some(address) = delivery::address_of(&recipient, None).await? else {
+            return Ok(None);
+        };
+        let suppressed = delivery::suppressed(&address).await?;
+        Ok::<_, NotificationsError>(Some((digest, address, suppressed)))
+    }
+    .await;
+    let (digest, address, suppressed) = match prepared {
+        Ok(Some(prepared)) => prepared,
+        Ok(None) => return finish(&run, DigestRunStatus::Failed, Some(CancelReason::NoAddress)).await,
+        Err(error) => {
+            laravel::report(error);
+            return failed(&run, &config).await;
+        }
     };
-    let suppressed = delivery::suppressed(&address).await?;
     if !suppressed.is_empty() {
         finish(&run, DigestRunStatus::Failed, Some(CancelReason::Suppressed)).await?;
         NotificationMailSuppressed {
@@ -357,11 +374,11 @@ pub(crate) async fn send(run_id: i64) -> Result<()> {
         .await?;
         return Ok(());
     }
-    if laravel::mail::to(address.as_str())
+    if let Err(error) = laravel::mail::to(address.as_str())
         .send(NotificationMail::digest(digest))
         .await
-        .is_err()
     {
+        laravel::report(error);
         return failed(&run, &config).await;
     }
     let ids: Vec<i64> = entries.iter().map(|entry| entry.delivery.id).collect();
