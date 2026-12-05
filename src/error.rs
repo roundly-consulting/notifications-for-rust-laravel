@@ -23,7 +23,7 @@ pub enum NotificationsError {
         category: String,
     },
     /// A type definition is invalid.
-    #[error("{}", line(problem.line(), &[("type", kind), ("category", category.as_deref().unwrap_or(""))]))]
+    #[error("{}", type_line(*problem, kind, category.as_deref()))]
     #[status(422)]
     InvalidType {
         /// The key.
@@ -113,7 +113,7 @@ pub enum NotificationsError {
         value: String,
     },
     /// A recipient is not a registered model.
-    #[error("{}", line("invalid_recipient", &[("given", given)]))]
+    #[error("A recipient must be a model registered with NotificationsServiceProvider::model(), {given} given.")]
     #[status(422)]
     InvalidRecipient {
         /// What was given.
@@ -201,14 +201,18 @@ pub enum NotificationsError {
     #[status(423)]
     PreferencesLocked,
     /// A group can't list its members.
-    #[error("{}", line("unresolvable_recipients", &[("group", group)]))]
+    #[error(
+        "{group} cannot list its members: implement NotificationModel::notification_members or bind a ResolvesGroupMembers."
+    )]
     #[status(422)]
     UnresolvableRecipients {
         /// The group, as `morph:id`.
         group: String,
     },
     /// A type with a subject doesn't check access.
-    #[error("{}", line("missing_access_check", &[("type", kind), ("subject", subject), ("ability", "can_access")]))]
+    #[error(
+        "The notification type \"{kind}\" has the subject {subject} but no access check: implement NotificationType::can_access."
+    )]
     #[status(500)]
     MissingAccessCheck {
         /// The key.
@@ -225,6 +229,14 @@ pub enum NotificationsError {
     #[status(422)]
     UnstorableResolver {
         /// The resolver.
+        resolver: String,
+    },
+    /// `Recipients::using(name, …)` names no registered resolver (PHP's container fails to build
+    /// the class). A developer error, so the message is English.
+    #[error("No recipient resolver is registered under [{resolver}].")]
+    #[status(500)]
+    UnknownResolver {
+        /// The name.
         resolver: String,
     },
     /// An unsubscribe token is tampered, foreign or expired.
@@ -285,6 +297,17 @@ impl TypeProblem {
     }
 }
 
+/// A type problem's line. The PHP subject line names Eloquent, so Rust words its own (developer
+/// errors stay English, like every unlocalised developer error).
+fn type_line(problem: TypeProblem, kind: &str, category: Option<&str>) -> String {
+    if problem == TypeProblem::Subject {
+        return format!(
+            "The subject of the notification type \"{kind}\" must be a model registered with NotificationsServiceProvider::model()."
+        );
+    }
+    line(problem.line(), &[("type", kind), ("category", category.unwrap_or(""))])
+}
+
 fn line(key: &str, replace: &[(&str, &str)]) -> String {
     translation::trans_with(&format!("{NAMESPACE}::exceptions.{key}"), replace)
 }
@@ -321,6 +344,7 @@ impl NotificationsError {
             Self::UnresolvableRecipients { .. } => "unresolvable_recipients",
             Self::MissingAccessCheck { .. } => "missing_access_check",
             Self::UnstorableRecipients | Self::UnstorableResolver { .. } => "unstorable_recipients",
+            Self::UnknownResolver { .. } => "unknown_resolver",
             Self::InvalidUnsubscribeToken => "invalid_unsubscribe_token",
             Self::InboxItemNotFound => "inbox_item_not_found",
             Self::NoOwner { .. } | Self::NoOwnerSubject => "no_owner",
@@ -336,7 +360,10 @@ impl NotificationsError {
             Self::InboxItemNotFound => 404,
             Self::InvalidUnsubscribeToken => 403,
             Self::PreferencesLocked => 423,
-            Self::MissingAccessCheck { .. } | Self::InvalidConfiguration(_) | Self::Framework(_) => 500,
+            Self::MissingAccessCheck { .. }
+            | Self::UnknownResolver { .. }
+            | Self::InvalidConfiguration(_)
+            | Self::Framework(_) => 500,
             _ => 422,
         }
     }
@@ -345,6 +372,15 @@ impl NotificationsError {
     #[must_use]
     pub fn lift(error: laravel::Error) -> Self {
         error.downcast_ref::<Self>().cloned().unwrap_or(Self::Framework(error))
+    }
+
+    /// The error as a framework error, unwrapping a database error it wrapped, so a transaction
+    /// still sees a deadlock (and retries) or a unique violation underneath.
+    pub(crate) fn into_framework(self) -> laravel::Error {
+        match self {
+            Self::Framework(inner) => inner,
+            other => laravel::Error::from(other),
+        }
     }
 
     /// Whether a unique index refused the write.

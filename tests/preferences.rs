@@ -324,3 +324,31 @@ async fn switching_digests_off_flushes_pending_items(app: Application) -> larave
     mail.assert_sent_times::<notifications_for_rust_laravel::mail::NotificationMail>(1);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_preferences_write_in_a_host_transaction_holds_the_lock_until_the_commit(
+    app: Application,
+) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let name = format!(
+        "notifications:prefs:{}",
+        notifications_for_rust_laravel::keys::digest(&format!("User:{}", ann.id))
+    );
+    let reference = r(&ann);
+    let held = name.clone();
+    laravel::db::transaction(async move |_| {
+        let prefs = preferences(reference);
+        prefs.mute("news.update", None).await?;
+        let probe = laravel::cache::lock(&held, 10.seconds())?;
+        assert!(!probe.acquire().await?, "the lock is held until the host commits");
+        // A second write of the same user in the same transaction re-enters it.
+        prefs.unmute("news.update", None).await?;
+        Ok(())
+    })
+    .await?;
+    let probe = laravel::cache::lock(&name, 10.seconds())?;
+    assert!(probe.acquire().await?, "released after the commit");
+    probe.release().await?;
+    Ok(())
+}

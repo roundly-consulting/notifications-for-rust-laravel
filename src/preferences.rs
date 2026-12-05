@@ -364,6 +364,12 @@ pub async fn stored_timezone(user: &ModelRef) -> Result<Option<String>> {
 /// Runs `work` holding the user's preferences lock and in one transaction (PHP
 /// `Preferences::atomically`); another writer holding it for longer than
 /// `min(lock_seconds, 5)` seconds fails with [`NotificationsError::PreferencesLocked`].
+///
+/// Like PHP, the lock is released once the surrounding transaction commits (at once outside
+/// one), so a host transaction keeps it until its own commit, and a second write of the same user
+/// in that transaction re-enters it. A failed write releases it at once. A host transaction that
+/// rolls back after a successful write leaves it to expire after `lock_seconds`: Laravel Rust has
+/// no after-rollback hook.
 pub(crate) async fn atomically<T, F, Fut>(user: &ModelRef, work: F) -> Result<T>
 where
     T: Send + 'static,
@@ -373,31 +379,68 @@ where
     let config = NotificationsConfig::current();
     let seconds = config.lock_seconds.get();
     let name = format!("notifications:prefs:{}", keys::digest(&identity(user)));
-    let store = config.lock_store.trim();
+    let store = config.lock_store.trim().to_owned();
     let repository = if store.is_empty() {
         None
     } else {
-        Some(laravel::cache::store(store)?)
+        Some(laravel::cache::store(&store)?)
     };
+    let held = format!("notifications.preferences_lock.{name}");
+    // Re-entered: this task's context already holds the lock (a second write in one transaction).
+    if let Some(owner) = laravel::context::get_hidden::<String>(&held) {
+        let restored = match &repository {
+            Some(repository) => repository.restore_lock(&name, &owner),
+            None => laravel::cache::restore_lock(&name, &owner)?,
+        };
+        if restored.is_owned().await? {
+            return transaction(work).await;
+        }
+    }
     let lock = match &repository {
         Some(repository) => repository.lock(&name, seconds.seconds()),
         None => laravel::cache::lock(&name, seconds.seconds())?,
     };
-    let outcome: std::result::Result<Result<T>, laravel::Error> = lock
-        .block(seconds.min(5).seconds())
-        .get(async move || {
-            Ok(
-                laravel::db::transaction(async move |_| work().await.map_err(laravel::Error::from))
-                    .await
-                    .map_err(NotificationsError::from),
-            )
-        })
-        .await;
-    match outcome {
-        Ok(result) => result,
-        Err(error) if error.is::<laravel::cache::LockTimeout>() => Err(NotificationsError::PreferencesLocked),
-        Err(error) => Err(error.into()),
+    let wait = std::time::Duration::from_secs(u64::try_from(seconds.min(5)).unwrap_or(5));
+    let started = std::time::Instant::now();
+    while !lock.acquire().await? {
+        if started.elapsed() >= wait {
+            return Err(NotificationsError::PreferencesLocked);
+        }
+        laravel::task::sleep(250.milliseconds()).await;
     }
+    let owner = lock.owner().to_owned();
+    laravel::context::add_hidden(&held, &owner);
+    let outcome = transaction(work).await;
+    let release = move || async move {
+        if laravel::context::Context::current().is_some() {
+            laravel::context::forget_hidden(&held);
+        }
+        let lock = if store.is_empty() {
+            laravel::cache::restore_lock(&name, &owner)?
+        } else {
+            laravel::cache::store(&store)?.restore_lock(&name, &owner)
+        };
+        lock.release().await?;
+        Ok(())
+    };
+    if outcome.is_err() {
+        release().await?;
+        return outcome;
+    }
+    // Released when the host's transaction commits (now, outside one).
+    laravel::db::after_commit(release).await?;
+    outcome
+}
+
+async fn transaction<T, F, Fut>(work: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Fut + Send,
+    Fut: Future<Output = Result<T>> + Send,
+{
+    laravel::db::transaction(async move |_| work().await.map_err(NotificationsError::into_framework))
+        .await
+        .map_err(NotificationsError::from)
 }
 
 /// Writes `O` for `user`: `None` forgets it.
