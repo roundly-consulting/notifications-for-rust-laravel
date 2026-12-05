@@ -1,0 +1,1141 @@
+{
+    "notification_deliveries": {
+        "columns": [
+            {
+                "name": "id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": true
+            },
+            {
+                "name": "recipient_type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "channel",
+                "type": "varchar",
+                "nullable": false,
+                "default": "'mail'",
+                "auto_increment": false
+            },
+            {
+                "name": "subject_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "subject_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "inbox_item_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "digest_run_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "digest_frequency",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "digest_period",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "status",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "open_key",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "window_ends_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "send_after",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "events_count",
+                "type": "integer",
+                "nullable": false,
+                "default": "'1'",
+                "auto_increment": false
+            },
+            {
+                "name": "first_event_at",
+                "type": "datetime",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "last_event_at",
+                "type": "datetime",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "actor_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "actor_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "context_key",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "context_label",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "data",
+                "type": "text",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "payload",
+                "type": "text",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "notification_id",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "source",
+                "type": "varchar",
+                "nullable": false,
+                "default": "'type'",
+                "auto_increment": false
+            },
+            {
+                "name": "attempts",
+                "type": "integer",
+                "nullable": false,
+                "default": "'0'",
+                "auto_increment": false
+            },
+            {
+                "name": "claimed_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "sent_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "cancel_reason",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "created_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "updated_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "deleted_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            }
+        ],
+        "indexes": [
+            {
+                "name": "ndel_due_idx",
+                "columns": [
+                    "status",
+                    "send_after"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "ndel_item_idx",
+                "columns": [
+                    "inbox_item_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "ndel_notification_idx",
+                "columns": [
+                    "notification_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "ndel_open_unique",
+                "columns": [
+                    "open_key"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            {
+                "name": "ndel_recipient_idx",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id",
+                    "status"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "ndel_run_idx",
+                "columns": [
+                    "digest_run_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_deliveries_actor_type_actor_id_index",
+                "columns": [
+                    "actor_type",
+                    "actor_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_deliveries_recipient_type_recipient_id_index",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_deliveries_subject_type_subject_id_index",
+                "columns": [
+                    "subject_type",
+                    "subject_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "primary",
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            }
+        ],
+        "foreign_keys": [
+            {
+                "columns": [
+                    "digest_run_id"
+                ],
+                "foreign_table": "notification_digest_runs",
+                "foreign_columns": [
+                    "id"
+                ],
+                "on_update": "no action",
+                "on_delete": "set null"
+            },
+            {
+                "columns": [
+                    "inbox_item_id"
+                ],
+                "foreign_table": "notification_inbox_items",
+                "foreign_columns": [
+                    "id"
+                ],
+                "on_update": "no action",
+                "on_delete": "set null"
+            }
+        ]
+    },
+    "notification_digest_runs": {
+        "columns": [
+            {
+                "name": "id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": true
+            },
+            {
+                "name": "recipient_type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "frequency",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "period",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "status",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "items_count",
+                "type": "integer",
+                "nullable": false,
+                "default": "'0'",
+                "auto_increment": false
+            },
+            {
+                "name": "attempts",
+                "type": "integer",
+                "nullable": false,
+                "default": "'0'",
+                "auto_increment": false
+            },
+            {
+                "name": "claimed_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "sent_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "created_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "updated_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "deleted_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            }
+        ],
+        "indexes": [
+            {
+                "name": "ndig_period_unique",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id",
+                    "frequency",
+                    "period"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            {
+                "name": "notification_digest_runs_recipient_type_recipient_id_index",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "primary",
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            }
+        ],
+        "foreign_keys": []
+    },
+    "notification_inbox_items": {
+        "columns": [
+            {
+                "name": "id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": true
+            },
+            {
+                "name": "recipient_type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "category",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "priority",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "subject_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "subject_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "context_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "context_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "context_key",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "context_label",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "actor_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "actor_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "count",
+                "type": "integer",
+                "nullable": false,
+                "default": "'1'",
+                "auto_increment": false
+            },
+            {
+                "name": "data",
+                "type": "text",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "title",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "url",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "open_key",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "collapse_until",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "reminder_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "first_event_at",
+                "type": "datetime",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "last_event_at",
+                "type": "datetime",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "read_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "archived_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "created_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "updated_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "deleted_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            }
+        ],
+        "indexes": [
+            {
+                "name": "ninb_context_idx",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id",
+                    "context_key"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "ninb_list_idx",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id",
+                    "archived_at",
+                    "read_at",
+                    "last_event_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "ninb_open_unique",
+                "columns": [
+                    "open_key"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            {
+                "name": "ninb_reminder_idx",
+                "columns": [
+                    "reminder_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_inbox_items_actor_type_actor_id_index",
+                "columns": [
+                    "actor_type",
+                    "actor_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_inbox_items_context_type_context_id_index",
+                "columns": [
+                    "context_type",
+                    "context_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_inbox_items_recipient_type_recipient_id_index",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_inbox_items_subject_type_subject_id_index",
+                "columns": [
+                    "subject_type",
+                    "subject_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "primary",
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            }
+        ],
+        "foreign_keys": [
+            {
+                "columns": [
+                    "reminder_id"
+                ],
+                "foreign_table": "notification_reminders",
+                "foreign_columns": [
+                    "id"
+                ],
+                "on_update": "no action",
+                "on_delete": "set null"
+            }
+        ]
+    },
+    "notification_receipts": {
+        "columns": [
+            {
+                "name": "id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": true
+            },
+            {
+                "name": "key",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "created_at",
+                "type": "datetime",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            }
+        ],
+        "indexes": [
+            {
+                "name": "notification_receipts_recipient_type_recipient_id_index",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "nrec_created_idx",
+                "columns": [
+                    "created_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "nrec_unique",
+                "columns": [
+                    "key",
+                    "recipient_type",
+                    "recipient_id"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            {
+                "name": "primary",
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            }
+        ],
+        "foreign_keys": []
+    },
+    "notification_reminders": {
+        "columns": [
+            {
+                "name": "id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": true
+            },
+            {
+                "name": "kind",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "rule",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "subject_type",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "subject_id",
+                "type": "integer",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "anchor",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "offset",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "anchor_value",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "due_at",
+                "type": "datetime",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "level",
+                "type": "integer",
+                "nullable": false,
+                "default": "'0'",
+                "auto_increment": false
+            },
+            {
+                "name": "parent_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipients",
+                "type": "text",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "data",
+                "type": "text",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "status",
+                "type": "varchar",
+                "nullable": false,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "active_key",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "claimed_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "fired_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "acknowledged_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "acknowledger_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "acknowledger_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "cancel_reason",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "attempts",
+                "type": "integer",
+                "nullable": false,
+                "default": "'0'",
+                "auto_increment": false
+            },
+            {
+                "name": "created_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "updated_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "deleted_at",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_type",
+                "type": "varchar",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "recipient_id",
+                "type": "integer",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            },
+            {
+                "name": "snoozed_until",
+                "type": "datetime",
+                "nullable": true,
+                "default": null,
+                "auto_increment": false
+            }
+        ],
+        "indexes": [
+            {
+                "name": "notification_reminders_acknowledger_type_acknowledger_id_index",
+                "columns": [
+                    "acknowledger_type",
+                    "acknowledger_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_reminders_recipient_type_recipient_id_index",
+                "columns": [
+                    "recipient_type",
+                    "recipient_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "notification_reminders_subject_type_subject_id_index",
+                "columns": [
+                    "subject_type",
+                    "subject_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "nrem_active_unique",
+                "columns": [
+                    "active_key"
+                ],
+                "unique": true,
+                "primary": false
+            },
+            {
+                "name": "nrem_due_idx",
+                "columns": [
+                    "status",
+                    "due_at"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "nrem_parent_idx",
+                "columns": [
+                    "parent_id"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "nrem_subject_idx",
+                "columns": [
+                    "subject_type",
+                    "subject_id",
+                    "type"
+                ],
+                "unique": false,
+                "primary": false
+            },
+            {
+                "name": "primary",
+                "columns": [
+                    "id"
+                ],
+                "unique": true,
+                "primary": true
+            }
+        ],
+        "foreign_keys": [
+            {
+                "columns": [
+                    "parent_id"
+                ],
+                "foreign_table": "notification_reminders",
+                "foreign_columns": [
+                    "id"
+                ],
+                "on_update": "no action",
+                "on_delete": "set null"
+            }
+        ]
+    }
+}

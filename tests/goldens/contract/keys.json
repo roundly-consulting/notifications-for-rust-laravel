@@ -1,0 +1,113 @@
+{
+    "sends": [
+        {
+            "recipient": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User:5",
+            "type": "task.assigned",
+            "subject": null,
+            "context": null,
+            "level": 0,
+            "lane": "-",
+            "collapse": "1f65cd5e8359590e300eec87f3a180c5c26776e51193e5fa96881ece43918c62",
+            "dedupe": "cdfd9c9a33d5075450f29c23e912ccdf26bedca7743270d026c647dd44c425b4"
+        },
+        {
+            "recipient": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User:5",
+            "type": "task.assigned",
+            "subject": "contract:7",
+            "context": "board-3",
+            "level": 0,
+            "lane": "-",
+            "collapse": "ffbae9ba21721ecc1e2dcc4ec7672630b68aeccfc67ba84e1471d40cbab0755a",
+            "dedupe": "4821acda534999ecb55032e47311a27ec332298a603aad51f4146244d57a2164"
+        },
+        {
+            "recipient": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User:5",
+            "type": "task.assigned",
+            "subject": "contract:7",
+            "context": "board-3",
+            "level": 2,
+            "lane": "esc:2",
+            "collapse": "fe4fec9756a56340eeb9c7ba15c23f5ee7d9c4ff303d42f549d59f8f1986a0ae",
+            "dedupe": "31f059c2a0a21241aa5eeb643c05b4337fb56129ac2bf25986912895401a64fd"
+        },
+        {
+            "recipient": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User:5",
+            "type": "čaj.☕",
+            "subject": "x|y",
+            "context": null,
+            "level": 1,
+            "lane": "esc:1",
+            "collapse": "3933ab48c3adb07dc7d7d58a026373672f29d1357a055fe3a6f74ca1217152db",
+            "dedupe": "08944a0d25b3bbf2d9fe81f94a04762db931ffeb84bdf25bf8b0206d4b7c1241"
+        }
+    ],
+    "receipts": [
+        {
+            "key": "order-1",
+            "digest": "18a96985f48a78f0c841e2c733b580a3c3d31705b0bd77c6ed6afc63704d832f"
+        },
+        {
+            "key": "fanout:01J0000000000000000000000|5",
+            "digest": "c0174efedb4e644b80cab131b516196419ec2647701446cfcc1228f36982bcbb"
+        },
+        {
+            "key": "ž",
+            "digest": "5393c8fd6b62a7833123f6094fdcbd100bf3c88d1a409c9f7ac51c0dbe2fef42"
+        }
+    ],
+    "reminders": [
+        {
+            "input": [
+                "contract:7",
+                "contract.expiring",
+                "expires_at:before",
+                "-P7D"
+            ],
+            "digest": "95447e701fbb75585f8c46f46512670e207fc8f9686c8252478655fe6990dfaf"
+        },
+        {
+            "input": [
+                "contract:7",
+                "contract.expiring",
+                "scheduled:every",
+                null
+            ],
+            "digest": "230a0f4ec43261e66e1f8386f618bf89468aaa6450ec697b83f2f86d337e82ee"
+        },
+        {
+            "input": [
+                "contract:7",
+                "contract.expiring",
+                "at:2026-05-01 09:00:00",
+                "to:user:5"
+            ],
+            "digest": "76d62dad961a399d066f661abbbf703bef43aa6f3897cbd06d9cb43ff27f56d3"
+        }
+    ],
+    "escalations": [
+        {
+            "parent": "abc",
+            "level": 1,
+            "digest": "348f9da2cbcbfe278407e3b41d812fa7525d8d7d0c4b7e49b068a70503a08814"
+        },
+        {
+            "parent": "abc",
+            "level": 2,
+            "digest": "5b16c4848641ff4e1fcb02aa8854cba5c4b804143a827fd8bcc5fe54b54bc35e"
+        }
+    ],
+    "digests": [
+        {
+            "value": "user:5",
+            "digest": "856c500310e0b91cb001245c65a8fb4b5042076128fa6a01344c4ff06050ecdb"
+        },
+        {
+            "value": "board-3",
+            "digest": "993a30a575d6492ae82f420e7103bc65add1c7d18bb6123eba601af5f19ee190"
+        },
+        {
+            "value": "",
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+    ]
+}

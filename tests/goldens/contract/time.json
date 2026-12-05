@@ -1,0 +1,279 @@
+{
+    "app_timezone": "Europe/Bratislava",
+    "due_at": [
+        {
+            "anchor": "2026-03-31 07:00:00",
+            "offset": "-P1M",
+            "due": "2026-02-28 08:00:00"
+        },
+        {
+            "anchor": "2026-03-31 07:00:00",
+            "offset": "P1M",
+            "due": "2026-04-30 07:00:00"
+        },
+        {
+            "anchor": "2026-01-31 07:00:00",
+            "offset": "P1M1D",
+            "due": "2026-03-01 07:00:00"
+        },
+        {
+            "anchor": "2026-04-02 07:00:00",
+            "offset": "-P7D",
+            "due": "2026-03-26 08:00:00"
+        },
+        {
+            "anchor": "2026-03-30 07:00:00",
+            "offset": "-PT36H",
+            "due": "2026-03-28 19:00:00"
+        },
+        {
+            "anchor": "2026-10-26 08:00:00",
+            "offset": "-P1DT2H",
+            "due": "2026-10-25 06:00:00"
+        },
+        {
+            "anchor": "2024-02-29 12:00:00",
+            "offset": "P1Y",
+            "due": "2025-02-28 12:00:00"
+        },
+        {
+            "anchor": "2026-06-01 00:00:00",
+            "offset": "P2W",
+            "due": "2026-06-15 00:00:00"
+        },
+        {
+            "anchor": "2026-06-01 00:00:00",
+            "offset": "PT0S",
+            "due": "2026-06-01 00:00:00"
+        }
+    ],
+    "repeating": [
+        {
+            "every": "P1D",
+            "starting_after": null,
+            "interval": "P1D",
+            "anchor": "2026-03-20 08:00:00",
+            "after": "2026-03-20 08:00:00",
+            "next_due": "2026-03-21 08:00:00",
+            "next_snoozed": "2026-03-21 08:00:00"
+        },
+        {
+            "every": "P1D",
+            "starting_after": null,
+            "interval": "P1D",
+            "anchor": "2026-03-20 08:00:00",
+            "after": "2026-04-02 09:30:00",
+            "next_due": "2026-04-03 07:00:00",
+            "next_snoozed": "2026-04-03 07:00:00"
+        },
+        {
+            "every": "P1M",
+            "starting_after": "P10D",
+            "interval": "P1M",
+            "anchor": "2026-01-31 10:00:00",
+            "after": "2026-01-31 10:00:00",
+            "next_due": "2026-02-10 10:00:00",
+            "next_snoozed": "2026-02-28 10:00:00"
+        },
+        {
+            "every": "P1M",
+            "starting_after": "P10D",
+            "interval": "P1M",
+            "anchor": "2026-01-31 10:00:00",
+            "after": "2026-05-15 00:00:00",
+            "next_due": "2026-06-10 09:00:00",
+            "next_snoozed": "2026-05-31 09:00:00"
+        },
+        {
+            "every": "PT4H",
+            "starting_after": "PT0S",
+            "interval": "PT4H",
+            "anchor": "2026-03-29 00:00:00",
+            "after": "2026-03-29 05:00:00",
+            "next_due": "2026-03-29 08:00:00",
+            "next_snoozed": "2026-03-29 08:00:00"
+        },
+        {
+            "every": "P1W",
+            "starting_after": null,
+            "interval": "P7D",
+            "anchor": "2026-10-01 06:00:00",
+            "after": "2026-11-03 06:00:00",
+            "next_due": "2026-11-05 07:00:00",
+            "next_snoozed": "2026-11-05 07:00:00"
+        }
+    ],
+    "quiet_hours": [
+        {
+            "now": "2026-03-28 21:30:00",
+            "timezone": "Europe/Bratislava",
+            "start": "22:00",
+            "end": "07:00",
+            "quiet": true,
+            "after": "2026-03-29 05:00:00"
+        },
+        {
+            "now": "2026-03-28 22:30:00",
+            "timezone": "Europe/Bratislava",
+            "start": "22:00",
+            "end": "07:00",
+            "quiet": true,
+            "after": "2026-03-29 05:00:00"
+        },
+        {
+            "now": "2026-03-29 03:00:00",
+            "timezone": "Europe/Bratislava",
+            "start": "22:00",
+            "end": "07:00",
+            "quiet": true,
+            "after": "2026-03-29 05:00:00"
+        },
+        {
+            "now": "2026-06-01 12:00:00",
+            "timezone": "America/New_York",
+            "start": "08:00",
+            "end": "17:00",
+            "quiet": true,
+            "after": "2026-06-01 21:00:00"
+        },
+        {
+            "now": "2026-06-01 22:00:00",
+            "timezone": "America/New_York",
+            "start": "08:00",
+            "end": "17:00",
+            "quiet": false,
+            "after": "2026-06-01 22:00:00"
+        }
+    ],
+    "digest_slots": [
+        {
+            "now": "2026-03-28 06:00:00",
+            "timezone": "Europe/Bratislava",
+            "frequency": "daily",
+            "time": "08:00",
+            "quiet_hours": null,
+            "due": "2026-03-28 07:00:00",
+            "period": "2026-03-28"
+        },
+        {
+            "now": "2026-03-28 08:00:00",
+            "timezone": "Europe/Bratislava",
+            "frequency": "daily",
+            "time": "08:00",
+            "quiet_hours": null,
+            "due": "2026-03-29 06:00:00",
+            "period": "2026-03-29"
+        },
+        {
+            "now": "2026-03-28 08:00:00",
+            "timezone": "Europe/Bratislava",
+            "frequency": "daily",
+            "time": "02:30",
+            "quiet_hours": null,
+            "due": "2026-03-29 01:30:00",
+            "period": "2026-03-29"
+        },
+        {
+            "now": "2026-03-30 05:00:00",
+            "timezone": "Europe/Bratislava",
+            "frequency": "weekly",
+            "time": "08:00",
+            "quiet_hours": null,
+            "due": "2026-03-30 06:00:00",
+            "period": "2026-W14"
+        },
+        {
+            "now": "2026-03-30 07:00:00",
+            "timezone": "Europe/Bratislava",
+            "frequency": "weekly",
+            "time": "08:00",
+            "quiet_hours": null,
+            "due": "2026-04-06 06:00:00",
+            "period": "2026-W15"
+        },
+        {
+            "now": "2026-12-31 12:00:00",
+            "timezone": "UTC",
+            "frequency": "weekly",
+            "time": "09:00",
+            "quiet_hours": null,
+            "due": "2027-01-04 09:00:00",
+            "period": "2027-W01"
+        },
+        {
+            "now": "2026-06-01 06:00:00",
+            "timezone": "UTC",
+            "frequency": "daily",
+            "time": "23:00",
+            "quiet_hours": [
+                "22:00",
+                "07:00"
+            ],
+            "due": "2026-06-02 07:00:00",
+            "period": "2026-06-01"
+        }
+    ],
+    "durations": [
+        {
+            "value": "P1D",
+            "iso": "P1D",
+            "lenient": "P1D",
+            "seconds": 86400
+        },
+        {
+            "value": "PT10M",
+            "iso": "PT10M",
+            "lenient": "PT10M",
+            "seconds": 600
+        },
+        {
+            "value": "P1W",
+            "iso": "P7D",
+            "lenient": "P7D",
+            "seconds": 604800
+        },
+        {
+            "value": "P1Y2M3DT4H5M6S",
+            "iso": "P1Y2M3DT4H5M6S",
+            "lenient": "P1Y2M3DT4H5M6S",
+            "seconds": 36993906
+        },
+        {
+            "value": "10 minutes",
+            "iso": null,
+            "lenient": "PT10M",
+            "seconds": 600
+        },
+        {
+            "value": "2 days",
+            "iso": null,
+            "lenient": "P2D",
+            "seconds": 172800
+        },
+        {
+            "value": "PT0S",
+            "iso": "PT0S",
+            "lenient": null,
+            "seconds": null
+        },
+        {
+            "value": "nope",
+            "iso": null,
+            "lenient": null,
+            "seconds": null
+        },
+        {
+            "value": "-P1D",
+            "iso": null,
+            "lenient": null,
+            "seconds": null
+        },
+        {
+            "value": "P",
+            "iso": null,
+            "lenient": null,
+            "seconds": null
+        }
+    ],
+    "flush_period": "off-202603280607"
+}

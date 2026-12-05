@@ -1,0 +1,10 @@
+{
+    "title": "Odhlásenie z e-mailov",
+    "confirm": "Prestať posielať e-maily o „:type“?",
+    "confirm_hint": "Tieto e-maily si môžete znova zapnúť v nastaveniach upozornení.",
+    "button": "Odhlásiť sa",
+    "done": "E-maily o „:type“ vám už nebudeme posielať.",
+    "already": "E-maily o „:type“ už nedostávate.",
+    "required": "E-maily o „:type“ sa týkajú vášho účtu a nemožno ich vypnúť.",
+    "gone": "Už nie je z čoho sa odhlásiť."
+}

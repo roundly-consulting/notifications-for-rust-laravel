@@ -1,0 +1,12 @@
+{
+    "app_key": "base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
+    "now": "2026-03-28 06:00:00",
+    "token": "eyJpdiI6InI2T3pFT2pPOHdoeHg2VkMwR016c1E9PSIsInZhbHVlIjoid2d6Y2phN0g0VENLZmZ5QU5IckJWNDJMbU1oeTI3dmVuVEt0U0JPWnJHU3NnSU9sczBjcmkzQ1dpZUVCR3JRWVROb0FYeW9jNUdyaHJ5WjhJeFZSckxzd1pid216V29KUHBiSzVPY2FZTUJPSnhnRTFkY0dzZGRDMVUyYWJvTUNKYlNIaEh3NXBiUkdqNXdiRy8ydU5ySXVHMVJTZUd5U0NGWWV6ZWtyYjlZWEJoUjZaZVo4Zk9BM0NHbExOMjBPIiwibWFjIjoiM2NmNmVkZjQwODU1ZTRhOWMxZTZiNDc4ZmVlYzVmZGRlZDcxMjczYWE2YThkMjYwNzBhOGZjNTk5YTM1NjhiNCIsInRhZyI6IiJ9",
+    "payload": {
+        "v": 1,
+        "r": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User",
+        "i": 5,
+        "t": "golden.task_assigned",
+        "e": 1777269600
+    }
+}

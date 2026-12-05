@@ -1,0 +1,7 @@
+{
+    "subject_daily": "{1} Your daily summary: :count update|[0,*] Your daily summary: :count updates",
+    "subject_weekly": "{1} Your weekly summary: :count update|[0,*] Your weekly summary: :count updates",
+    "intro": "{1} Here is :count update you may have missed.|[0,*] Here are :count updates you may have missed.",
+    "and_more": "{1} And :count more item in your inbox.|[0,*] And :count more items in your inbox.",
+    "no_context": "Other"
+}

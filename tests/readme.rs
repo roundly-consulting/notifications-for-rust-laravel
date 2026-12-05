@@ -1,62 +1,64 @@
-//! The README's usage example, run as written.
+//! The README's usage example, run as written (the provider registration is the test app's).
 
-use std::sync::Arc;
+mod common;
 
+use laravel::model::create;
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
+use notifications_for_rust_laravel::{
+    Channel, NotificationsServiceProvider, ReceivesNotifications, SendNotification, TypeBuilder, notifications,
 };
-use package_toolkit_for_rust_laravel::locale;
+
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+
+use common::User;
 
 fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
+    let task_assigned = TypeBuilder::new("tasks.assigned")
+        .category("tasks")
+        .channels([Channel::Inbox, Channel::Mail])
+        .title(|payload| format!("Task {} assigned", payload.data_str("task").unwrap_or_default()))
+        .url(|payload| {
+            payload
+                .data_str("task")
+                .map(|task| format!("https://app.test/tasks/{task}"))
+        });
+    common::configure_with(
+        NotificationsServiceProvider::new()
+            .model::<User>()
+            .kind(task_assigned.make()),
+        &[],
+    )
+    .create()
 }
 
 #[laravel::test(app = create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let ann = create!(User {
+        name: Some("Ann".to_owned()),
+        email: Some("ann@example.test".to_owned())
+    })
+    .await?;
+    let bob = create!(User {
+        name: Some("Bob".to_owned()),
+        email: Some("bob@example.test".to_owned())
+    })
+    .await?;
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    notifications()
+        .await?
+        .send(
+            SendNotification::new("tasks.assigned", ModelRef::of(&ann))
+                .by(ModelRef::of(&bob))
+                .with("task", "T-1"),
+        )
+        .await?;
+
+    let inbox = ann.inbox();
+    assert_eq!(inbox.unread_count().await?, 1);
+    let item = inbox.first().await?.expect("the notification");
+    assert_eq!(item.title, "Task T-1 assigned");
+    inbox.mark_read(item.id).await?;
+    assert_eq!(inbox.unread_count().await?, 0);
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

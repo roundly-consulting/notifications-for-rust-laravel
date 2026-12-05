@@ -1,0 +1,7 @@
+{
+    "subject_daily": "{1} Denný prehľad: :count aktualizácia|[2,4] Denný prehľad: :count aktualizácie|[0,*] Denný prehľad: :count aktualizácií",
+    "subject_weekly": "{1} Týždenný prehľad: :count aktualizácia|[2,4] Týždenný prehľad: :count aktualizácie|[0,*] Týždenný prehľad: :count aktualizácií",
+    "intro": "{1} Toto je :count aktualizácia, ktorú ste mohli prehliadnuť.|[2,4] Toto sú :count aktualizácie, ktoré ste mohli prehliadnuť.|[0,*] Toto je :count aktualizácií, ktoré ste mohli prehliadnuť.",
+    "and_more": "{1} A ešte :count položka vo vašej schránke.|[2,4] A ešte :count položky vo vašej schránke.|[0,*] A ešte :count položiek vo vašej schránke.",
+    "no_context": "Ostatné"
+}

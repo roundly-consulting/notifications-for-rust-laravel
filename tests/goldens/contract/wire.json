@@ -1,0 +1,342 @@
+{
+    "resources": {
+        "en": {
+            "inbox_item": {
+                "id": 2,
+                "type": "golden.task_assigned",
+                "category": "tasks",
+                "title": "Task T-1 assigned",
+                "body": null,
+                "url": "https://app.test/tasks/T-1",
+                "count": 1,
+                "data": {
+                    "task": "T-1"
+                },
+                "actor": {
+                    "id": 9,
+                    "type": "User"
+                },
+                "subject": null,
+                "context": {
+                    "key": "board-3",
+                    "label": "board-3"
+                },
+                "priority": {
+                    "value": "normal",
+                    "label": "Normal"
+                },
+                "read_at": null,
+                "archived_at": null,
+                "first_event_at": "2026-03-28T06:00:00+00:00",
+                "last_event_at": "2026-03-28T06:00:00+00:00"
+            },
+            "counts": {
+                "unread": 2,
+                "total": 2,
+                "contexts": [
+                    {
+                        "key": "board-3",
+                        "label": "board-3",
+                        "unread": 2
+                    }
+                ]
+            },
+            "type": {
+                "key": "golden.task_assigned",
+                "category": {
+                    "key": "tasks",
+                    "label": "Tasks"
+                },
+                "label": "Task assigned",
+                "description": "When a task is assigned to you.",
+                "channels": [
+                    {
+                        "value": "inbox",
+                        "label": "In-app",
+                        "default": true
+                    },
+                    {
+                        "value": "mail",
+                        "label": "Email",
+                        "default": false
+                    }
+                ],
+                "mandatory": false,
+                "priority": {
+                    "value": "normal",
+                    "label": "Normal"
+                },
+                "digestible": false
+            },
+            "preferences": {
+                "types": [
+                    {
+                        "type": {
+                            "key": "golden.task_assigned",
+                            "category": {
+                                "key": "tasks",
+                                "label": "Tasks"
+                            },
+                            "label": "Task assigned",
+                            "description": "When a task is assigned to you.",
+                            "channels": [
+                                {
+                                    "value": "inbox",
+                                    "label": "In-app",
+                                    "default": true
+                                },
+                                {
+                                    "value": "mail",
+                                    "label": "Email",
+                                    "default": false
+                                }
+                            ],
+                            "mandatory": false,
+                            "priority": {
+                                "value": "normal",
+                                "label": "Normal"
+                            },
+                            "digestible": false
+                        },
+                        "channels": [
+                            {
+                                "channel": "inbox",
+                                "label": "In-app",
+                                "enabled": true,
+                                "default": true,
+                                "locked": true,
+                                "locked_reason": "Notifications always appear in the app."
+                            },
+                            {
+                                "channel": "mail",
+                                "label": "Email",
+                                "enabled": true,
+                                "default": false,
+                                "locked": false,
+                                "locked_reason": null
+                            }
+                        ]
+                    }
+                ],
+                "digest": {
+                    "frequency": {
+                        "value": "daily",
+                        "label": "Daily"
+                    },
+                    "time": "07:30"
+                },
+                "quiet_hours": {
+                    "start": "22:00",
+                    "end": "07:00"
+                },
+                "timezone": "Europe/Bratislava"
+            }
+        },
+        "sk": {
+            "inbox_item": {
+                "id": 2,
+                "type": "golden.task_assigned",
+                "category": "tasks",
+                "title": "Task T-1 assigned",
+                "body": null,
+                "url": "https://app.test/tasks/T-1",
+                "count": 1,
+                "data": {
+                    "task": "T-1"
+                },
+                "actor": {
+                    "id": 9,
+                    "type": "User"
+                },
+                "subject": null,
+                "context": {
+                    "key": "board-3",
+                    "label": "board-3"
+                },
+                "priority": {
+                    "value": "normal",
+                    "label": "Bežná"
+                },
+                "read_at": null,
+                "archived_at": null,
+                "first_event_at": "2026-03-28T06:00:00+00:00",
+                "last_event_at": "2026-03-28T06:00:00+00:00"
+            },
+            "counts": {
+                "unread": 2,
+                "total": 2,
+                "contexts": [
+                    {
+                        "key": "board-3",
+                        "label": "board-3",
+                        "unread": 2
+                    }
+                ]
+            },
+            "type": {
+                "key": "golden.task_assigned",
+                "category": {
+                    "key": "tasks",
+                    "label": "Tasks"
+                },
+                "label": "Task assigned",
+                "description": "When a task is assigned to you.",
+                "channels": [
+                    {
+                        "value": "inbox",
+                        "label": "V aplikácii",
+                        "default": true
+                    },
+                    {
+                        "value": "mail",
+                        "label": "E-mail",
+                        "default": false
+                    }
+                ],
+                "mandatory": false,
+                "priority": {
+                    "value": "normal",
+                    "label": "Bežná"
+                },
+                "digestible": false
+            },
+            "preferences": {
+                "types": [
+                    {
+                        "type": {
+                            "key": "golden.task_assigned",
+                            "category": {
+                                "key": "tasks",
+                                "label": "Tasks"
+                            },
+                            "label": "Task assigned",
+                            "description": "When a task is assigned to you.",
+                            "channels": [
+                                {
+                                    "value": "inbox",
+                                    "label": "V aplikácii",
+                                    "default": true
+                                },
+                                {
+                                    "value": "mail",
+                                    "label": "E-mail",
+                                    "default": false
+                                }
+                            ],
+                            "mandatory": false,
+                            "priority": {
+                                "value": "normal",
+                                "label": "Bežná"
+                            },
+                            "digestible": false
+                        },
+                        "channels": [
+                            {
+                                "channel": "inbox",
+                                "label": "V aplikácii",
+                                "enabled": true,
+                                "default": true,
+                                "locked": true,
+                                "locked_reason": "Upozornenia sa v aplikácii zobrazujú vždy."
+                            },
+                            {
+                                "channel": "mail",
+                                "label": "E-mail",
+                                "enabled": true,
+                                "default": false,
+                                "locked": false,
+                                "locked_reason": null
+                            }
+                        ]
+                    }
+                ],
+                "digest": {
+                    "frequency": {
+                        "value": "daily",
+                        "label": "Denne"
+                    },
+                    "time": "07:30"
+                },
+                "quiet_hours": {
+                    "start": "22:00",
+                    "end": "07:00"
+                },
+                "timezone": "Europe/Bratislava"
+            }
+        }
+    },
+    "stored_options": {
+        "notifications.channels": "{\"types\":{\"golden.task_assigned\":{\"mail\":true}},\"categories\":{\"security\":{\"mail\":false}}}",
+        "notifications.digest": "{\"frequency\":\"daily\",\"time\":\"07:30\"}",
+        "notifications.quiet_hours": "{\"start\":\"22:00\",\"end\":\"07:00\"}",
+        "notifications.timezone": "Europe/Bratislava"
+    },
+    "recipient_specs": [
+        {
+            "kind": "users",
+            "refs": [
+                {
+                    "type": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User",
+                    "id": 5
+                },
+                {
+                    "type": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User",
+                    "id": 9
+                }
+            ]
+        },
+        {
+            "kind": "group",
+            "group": {
+                "type": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User",
+                "id": 5
+            },
+            "role": "approver"
+        },
+        {
+            "kind": "group",
+            "group": {
+                "type": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User",
+                "id": 5
+            },
+            "role": null
+        },
+        {
+            "kind": "owner",
+            "relation": null
+        },
+        {
+            "kind": "owner",
+            "relation": "manager"
+        },
+        {
+            "kind": "using",
+            "resolver": "on-call",
+            "args": {
+                "team": "ops",
+                "levels": [
+                    1,
+                    2
+                ]
+            }
+        },
+        {
+            "kind": "merge",
+            "specs": [
+                {
+                    "kind": "users",
+                    "refs": [
+                        {
+                            "type": "RoundlyConsulting\\Notifications\\Tests\\Fixtures\\App\\Models\\User",
+                            "id": 5
+                        }
+                    ]
+                },
+                {
+                    "kind": "owner",
+                    "relation": null
+                }
+            ]
+        }
+    ]
+}

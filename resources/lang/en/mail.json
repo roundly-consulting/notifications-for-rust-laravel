@@ -1,0 +1,10 @@
+{
+    "greeting": "Hello :name,",
+    "greeting_anonymous": "Hello,",
+    "view": "View",
+    "more_updates": "{1} And :count more update.|[0,*] And :count more updates.",
+    "minimal_subject": "New notification from :app",
+    "minimal_line": "You have a new notification in :app. Open it to see the details.",
+    "preferences_footer": "Manage your notifications: :url",
+    "mandatory_footer": "You receive this message because it concerns your account and cannot be switched off."
+}

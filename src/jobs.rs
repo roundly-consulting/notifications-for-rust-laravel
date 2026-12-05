@@ -1,0 +1,127 @@
+//! The package's queued jobs. They carry ids and references; the locale travels in the hidden
+//! context, and nothing request-scoped does.
+
+use laravel::queue::{Job, Queueable, job};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+use serde_json::{Map, Value};
+
+use crate::config::NotificationsConfig;
+use crate::host::{ContextReference, HostModels};
+use crate::sending::{PreparedSend, deliver_to_recipient, present};
+use crate::types::{ReminderReference, TypeRegistry};
+
+/// Queues `job` after the surrounding transaction commits, on the configured connection and queue,
+/// or runs it then when queueing is off (PHP `Queues::dispatch`).
+pub(crate) async fn queue<J: Job + Clone>(job: J) -> crate::error::Result<()> {
+    laravel::db::after_commit(move || async move {
+        let config = NotificationsConfig::current();
+        if !config.queue_enabled {
+            return laravel::queue::dispatch_sync(job).await;
+        }
+        let mut pending = laravel::queue::dispatch(job);
+        if !config.queue_connection.trim().is_empty() {
+            pending = pending.on_connection(config.queue_connection.trim());
+        }
+        if !config.queue_name.trim().is_empty() {
+            pending = pending.on_queue(config.queue_name.trim());
+        }
+        pending.await.map(|_| ())
+    })
+    .await?;
+    Ok(())
+}
+
+/// Sends one mail delivery.
+#[derive(Debug, Clone, Queueable)]
+pub struct DeliverMailJob {
+    /// The delivery.
+    pub delivery_id: i64,
+}
+
+#[job(name = "notifications.deliver-mail")]
+impl DeliverMailJob {
+    async fn handle(self) -> laravel::Result<()> {
+        let types = TypeRegistry::current().await;
+        let models = HostModels::current().await;
+        crate::delivery::deliver(self.delivery_id, &types, &models).await?;
+        Ok(())
+    }
+}
+
+/// Delivers a fanned-out send to one chunk of recipients.
+#[derive(Debug, Clone, Queueable)]
+pub struct DeliverToRecipientsJob {
+    /// The type key.
+    pub kind: String,
+    /// The subject.
+    pub subject: Option<ModelRef>,
+    /// The chunk.
+    pub recipients: Vec<ModelRef>,
+    /// The data.
+    pub data: Map<String, Value>,
+    /// The actor.
+    pub actor: Option<ModelRef>,
+    /// The resolved context.
+    pub context: Option<ContextReference>,
+    /// The idempotency key (a generated one for an unkeyed fan-out).
+    pub idempotency_key: Option<String>,
+    /// The escalation level.
+    pub escalation_level: i64,
+    /// The reminder row.
+    pub reminder_id: Option<i64>,
+    /// The reminder.
+    pub reminder: Option<ReminderReference>,
+}
+
+#[job(name = "notifications.deliver-to-recipients")]
+impl DeliverToRecipientsJob {
+    async fn handle(self) -> laravel::Result<()> {
+        let types = TypeRegistry::current().await;
+        let models = HostModels::current().await;
+        let Some(kind) = types.get(&self.kind) else {
+            return Ok(());
+        };
+        let subject = match &self.subject {
+            Some(subject) => present(kind.as_ref(), models.load(subject).await?),
+            None => None,
+        };
+        let actor = match &self.actor {
+            Some(actor) => models.load(actor).await?,
+            None => None,
+        };
+        let send = PreparedSend {
+            kind,
+            subject,
+            subject_given: self.subject.is_some(),
+            data: self.data,
+            actor,
+            context: self.context,
+            idempotency_key: self.idempotency_key,
+            escalation_level: self.escalation_level,
+            reminder_id: self.reminder_id,
+            reminder: self.reminder,
+            at: crate::now(),
+        };
+        for reference in &self.recipients {
+            if let Some(recipient) = models.load(reference).await? {
+                Box::pin(deliver_to_recipient(&send, &recipient)).await?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Sends one digest run.
+#[derive(Debug, Clone, Queueable)]
+pub struct SendDigestJob {
+    /// The run.
+    pub run_id: i64,
+}
+
+#[job(name = "notifications.send-digest")]
+impl SendDigestJob {
+    async fn handle(self) -> laravel::Result<()> {
+        crate::digests::send(self.run_id).await?;
+        Ok(())
+    }
+}

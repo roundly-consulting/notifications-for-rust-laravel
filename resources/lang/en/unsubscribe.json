@@ -1,0 +1,10 @@
+{
+    "title": "Unsubscribe from emails",
+    "confirm": "Stop emails about \":type\"?",
+    "confirm_hint": "You can switch these emails back on in your notification settings.",
+    "button": "Unsubscribe",
+    "done": "You will no longer receive emails about \":type\".",
+    "already": "You already do not receive emails about \":type\".",
+    "required": "Emails about \":type\" concern your account and cannot be switched off.",
+    "gone": "There is nothing to unsubscribe from anymore."
+}

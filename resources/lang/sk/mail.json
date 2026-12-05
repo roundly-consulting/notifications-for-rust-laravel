@@ -1,0 +1,10 @@
+{
+    "greeting": "Dobrý deň, :name,",
+    "greeting_anonymous": "Dobrý deň,",
+    "view": "Zobraziť",
+    "more_updates": "{1} A ešte :count aktualizácia.|[2,4] A ešte :count aktualizácie.|[0,*] A ešte :count aktualizácií.",
+    "minimal_subject": "Nové upozornenie z :app",
+    "minimal_line": "V :app máte nové upozornenie. Otvorte ho a pozrite si podrobnosti.",
+    "preferences_footer": "Nastavenia upozornení: :url",
+    "mandatory_footer": "Túto správu dostávate, pretože sa týka vášho účtu a nemožno ju vypnúť."
+}

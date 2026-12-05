@@ -1,0 +1,94 @@
+{
+    "en": {
+        "single": {
+            "subject": "Task T-1 assigned",
+            "greeting": "Hello Ann,",
+            "intro": [
+                "Note: Due Friday"
+            ],
+            "action": {
+                "text": "View",
+                "url": "https://app.test/tasks/T-1"
+            },
+            "outro": [
+                "Manage your notifications: https://app.test/settings/notifications"
+            ]
+        },
+        "folded": {
+            "subject": "Task T-2 assigned",
+            "greeting": "Hello Ann,",
+            "intro": [
+                "Task T-2 assigned",
+                "And 3 more updates."
+            ],
+            "action": {
+                "text": "View",
+                "url": "https://app.test/tasks/T-2"
+            },
+            "outro": [
+                "Manage your notifications: https://app.test/settings/notifications"
+            ]
+        },
+        "anonymous": {
+            "subject": "Task T-3 assigned",
+            "greeting": "Hello,",
+            "intro": [
+                "Task T-3 assigned",
+                "And 1 more update."
+            ],
+            "action": {
+                "text": "View",
+                "url": "https://app.test/tasks/T-3"
+            },
+            "outro": [
+                "Manage your notifications: https://app.test/settings/notifications"
+            ]
+        }
+    },
+    "sk": {
+        "single": {
+            "subject": "Task T-1 assigned",
+            "greeting": "Dobrý deň, Ann,",
+            "intro": [
+                "Note: Due Friday"
+            ],
+            "action": {
+                "text": "Zobraziť",
+                "url": "https://app.test/tasks/T-1"
+            },
+            "outro": [
+                "Nastavenia upozornení: https://app.test/settings/notifications"
+            ]
+        },
+        "folded": {
+            "subject": "Task T-2 assigned",
+            "greeting": "Dobrý deň, Ann,",
+            "intro": [
+                "Task T-2 assigned",
+                "A ešte 3 aktualizácie."
+            ],
+            "action": {
+                "text": "Zobraziť",
+                "url": "https://app.test/tasks/T-2"
+            },
+            "outro": [
+                "Nastavenia upozornení: https://app.test/settings/notifications"
+            ]
+        },
+        "anonymous": {
+            "subject": "Task T-3 assigned",
+            "greeting": "Dobrý deň,",
+            "intro": [
+                "Task T-3 assigned",
+                "A ešte 1 aktualizácia."
+            ],
+            "action": {
+                "text": "Zobraziť",
+                "url": "https://app.test/tasks/T-3"
+            },
+            "outro": [
+                "Nastavenia upozornení: https://app.test/settings/notifications"
+            ]
+        }
+    }
+}
