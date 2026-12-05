@@ -117,7 +117,9 @@ impl DefaultMailThrottle {
 
     async fn hit(key: &str, seconds: i64) -> Result<i64> {
         use laravel::time::ToSpan;
-        let expires = crate::now().as_second() + seconds;
+        // A span holds at most ~20,000 years: a longer configured window is clamped, never a panic.
+        let seconds = seconds.clamp(1, MAX_WINDOW_SECONDS);
+        let expires = crate::now().as_second().saturating_add(seconds);
         laravel::cache::add(&format!("{key}:timer"), expires, seconds.seconds()).await?;
         Ok(laravel::cache::increment_or_add(key, 1, seconds.seconds()).await?)
     }
@@ -127,6 +129,9 @@ impl DefaultMailThrottle {
         Ok(())
     }
 }
+
+/// The longest throttle window a cache entry can hold (1,000 years).
+const MAX_WINDOW_SECONDS: i64 = 31_556_952_000;
 
 #[async_trait]
 impl ThrottlesMail for DefaultMailThrottle {
@@ -384,15 +389,19 @@ pub(crate) async fn deliver(id: i64, types: &TypeRegistry, models: &HostModels) 
     }
     let payload = payload_of(&delivery, &recipient, subject, models).await?;
     let content = mail::in_locale(&recipient, || mail::typed(kind.as_ref(), &payload, &config));
-    let Ok(address) = address_of(&recipient, Some(&payload)).await else {
-        finish(
-            &delivery,
-            DeliveryStatus::Failed,
-            CancelReason::Render,
-            DeliveryStatus::Sending,
-        )
-        .await?;
-        return Ok(());
+    let address = match address_of(&recipient, Some(&payload)).await {
+        Ok(address) => address,
+        Err(error) => {
+            laravel::report(error);
+            finish(
+                &delivery,
+                DeliveryStatus::Failed,
+                CancelReason::Render,
+                DeliveryStatus::Sending,
+            )
+            .await?;
+            return Ok(());
+        }
     };
     let Some(address) = address else {
         finish(
@@ -404,8 +413,12 @@ pub(crate) async fn deliver(id: i64, types: &TypeRegistry, models: &HostModels) 
         .await?;
         return Ok(());
     };
-    let Ok(suppressed) = suppressed(&address).await else {
-        return retry_or_fail(&delivery, &config).await;
+    let suppressed = match suppressed(&address).await {
+        Ok(suppressed) => suppressed,
+        Err(error) => {
+            laravel::report(error);
+            return retry_or_fail(&delivery, &config).await;
+        }
     };
     if !suppressed.is_empty() {
         if finish(
@@ -438,11 +451,15 @@ pub(crate) async fn deliver(id: i64, types: &TypeRegistry, models: &HostModels) 
         match throttle().await.attempt(&attempt).await {
             Ok(Some(until)) => return limited(&delivery, until, &config).await,
             Ok(None) => {}
-            Err(_) => return retry_or_fail(&delivery, &config).await,
+            Err(error) => {
+                laravel::report(error);
+                return retry_or_fail(&delivery, &config).await;
+            }
         }
     }
     let message = mail::NotificationMail::typed(kind.key(), content);
-    if laravel::mail::to(address.as_str()).send(message).await.is_err() {
+    if let Err(error) = laravel::mail::to(address.as_str()).send(message).await {
+        laravel::report(error);
         // A failed transport spends no rate limit (deviation D-g: PHP keeps the hit).
         if config.rate_limit {
             let _ = throttle().await.refund(&attempt).await;

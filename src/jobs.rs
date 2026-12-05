@@ -1,5 +1,6 @@
-//! The package's queued jobs. They carry ids and references; the locale travels in the hidden
-//! context, and nothing request-scoped does.
+//! The package's queued jobs. They carry ids and references, nothing request-scoped. A queued job
+//! runs in `APP_LOCALE` (a recipient's own locale still wins), like a PHP worker: the dispatcher's
+//! locale does not travel. Inline runs (queueing off) keep the caller's locale, as in PHP.
 
 use laravel::queue::{Job, Queueable, job};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -25,10 +26,26 @@ pub(crate) async fn queue<J: Job + Clone>(job: J) -> crate::error::Result<()> {
         if !config.queue_name.trim().is_empty() {
             pending = pending.on_queue(config.queue_name.trim());
         }
-        pending.await.map(|_| ())
+        // Marks the payload's context so the job renders in `APP_LOCALE`, then unmarks the caller.
+        laravel::context::add_hidden(IN_APP_LOCALE, true);
+        let dispatched = pending.await.map(|_| ());
+        laravel::context::forget_hidden(IN_APP_LOCALE);
+        dispatched
     })
     .await?;
     Ok(())
+}
+
+/// The hidden context mark of a queued job (see the module docs).
+const IN_APP_LOCALE: &str = "notifications.in_app_locale";
+
+/// A queued job starts in `APP_LOCALE`, as a PHP worker does.
+fn app_locale() {
+    if laravel::context::get_hidden::<bool>(IN_APP_LOCALE) == Some(true) {
+        laravel::context::forget_hidden(IN_APP_LOCALE);
+        let locale = package_toolkit_for_rust_laravel::locale::config().locale;
+        package_toolkit_for_rust_laravel::locale::set(locale);
+    }
 }
 
 /// Sends one mail delivery.
@@ -41,6 +58,7 @@ pub struct DeliverMailJob {
 #[job(name = "notifications.deliver-mail")]
 impl DeliverMailJob {
     async fn handle(self) -> laravel::Result<()> {
+        app_locale();
         let types = TypeRegistry::current().await;
         let models = HostModels::current().await;
         crate::delivery::deliver(self.delivery_id, &types, &models).await?;
@@ -76,6 +94,7 @@ pub struct DeliverToRecipientsJob {
 #[job(name = "notifications.deliver-to-recipients")]
 impl DeliverToRecipientsJob {
     async fn handle(self) -> laravel::Result<()> {
+        app_locale();
         let types = TypeRegistry::current().await;
         let models = HostModels::current().await;
         let Some(kind) = types.get(&self.kind) else {
@@ -102,9 +121,15 @@ impl DeliverToRecipientsJob {
             reminder: self.reminder,
             at: crate::now(),
         };
+        // The chunk in one query per morph, delivered in the order it was given.
+        let loaded = models.load_many(&self.recipients).await?;
         for reference in &self.recipients {
-            if let Some(recipient) = models.load(reference).await? {
-                Box::pin(deliver_to_recipient(&send, &recipient)).await?;
+            let Some(id) = crate::host::int_key(&reference.id) else {
+                continue;
+            };
+            let key = crate::host::identity(&ModelRef::new(reference.kind.clone(), id));
+            if let Some(recipient) = loaded.get(&key) {
+                Box::pin(deliver_to_recipient(&send, recipient)).await?;
             }
         }
         Ok(())
@@ -121,6 +146,7 @@ pub struct SendDigestJob {
 #[job(name = "notifications.send-digest")]
 impl SendDigestJob {
     async fn handle(self) -> laravel::Result<()> {
+        app_locale();
         crate::digests::send(self.run_id).await?;
         Ok(())
     }

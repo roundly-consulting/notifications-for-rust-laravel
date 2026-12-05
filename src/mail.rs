@@ -63,12 +63,9 @@ pub fn in_locale<T>(recipient: &Host, render: impl FnOnce() -> T) -> T {
 /// The greeting: `Hello Ann,`, or `Hello,` without a name.
 #[must_use]
 pub fn greeting(recipient: &Host) -> String {
-    let name = recipient
-        .attributes()
-        .get("name")
-        .and_then(Value::as_str)
-        .map_or_default(str::trim)
-        .to_owned();
+    // The model's own name (`NotificationModel::notification_name`), as PHP greets `$notifiable->name`
+    // through the accessor a host overrides.
+    let name = recipient.name().unwrap_or_default().trim().to_owned();
     if name.is_empty() {
         line("mail.greeting_anonymous", &[])
     } else {
@@ -353,7 +350,7 @@ fn base64url(value: &str) -> String {
 pub fn issue_token(recipient: &ModelRef, kind: &str, config: &NotificationsConfig) -> Result<String> {
     let expires = config
         .list_unsubscribe_ttl()
-        .map(|ttl| crate::now().as_second() + ttl.total_seconds());
+        .map(|ttl| crate::now().as_second().saturating_add(ttl.total_seconds()));
     let payload = json!({"v": TOKEN_VERSION, "r": recipient.kind, "i": recipient.id, "t": kind, "e": expires});
     if laravel::context::Context::current().is_none() {
         return Err(NotificationsError::InvalidUnsubscribeToken);

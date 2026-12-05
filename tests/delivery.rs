@@ -527,3 +527,75 @@ async fn a_skipping_rate_limit_cancels_mail_past_the_cap(app: Application) -> la
     );
     Ok(())
 }
+
+static REPORTED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn create_failing_reported() -> Application {
+    common::configure_with(
+        common::provider(),
+        &[
+            ("MAIL_MAILER", "resend"),
+            ("RESEND_API_KEY", "re_test"),
+            ("NOTIFICATIONS_MAIL_MAX_ATTEMPTS", "2"),
+        ],
+    )
+    .with_errors(|errors, _| {
+        errors.report_all(|error| REPORTED.lock().expect("lock").push(error.to_string()));
+    })
+    .create()
+}
+
+#[laravel::test(app = create_failing_reported)]
+async fn a_transport_failure_is_reported(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 10:00:00"));
+    let _http = laravel::http::client::fake().with("*", laravel::http::client::response().status(500).body("down"));
+    let ann = common::user("Ann").await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("security.login", r(&ann)))
+        .await?;
+    assert_eq!(deliveries().await?.remove(0).status, DeliveryStatus::Pending);
+    assert_ne!(REPORTED.lock().expect("lock").len(), 0, "the failure was reported");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn queued_mail_renders_in_the_app_locale_not_the_dispatchers(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mail = laravel::mail::fake();
+    let ann = common::user("Ann").await?;
+    // The dispatcher reads Slovak; Ann has no preference, so her queued mail is in `APP_LOCALE`.
+    package_toolkit_for_rust_laravel::locale::set("sk");
+    notifications()
+        .await?
+        .send(SendNotification::new("security.login", r(&ann)))
+        .await?;
+    mail.assert_sent_where::<NotificationMail>(|sent| {
+        sent.has_to("ann@example.test") && sent.text().is_some_and(|text| text.contains("Hello Ann"))
+    });
+    Ok(())
+}
+
+fn create_huge_windows() -> Application {
+    common::create_with(&[
+        ("NOTIFICATIONS_LIST_UNSUBSCRIBE", "true"),
+        ("NOTIFICATIONS_LIST_UNSUBSCRIBE_TTL", "P100000Y"),
+        ("NOTIFICATIONS_MAIL_RATE_LIMIT", "true"),
+        ("NOTIFICATIONS_MAIL_RATE_LIMIT_PER_RECIPIENT_MAX", "5"),
+        ("NOTIFICATIONS_MAIL_RATE_LIMIT_PER_RECIPIENT_PER", "P100000Y"),
+    ])
+}
+
+#[laravel::test(app = create_huge_windows)]
+async fn huge_configured_windows_saturate_instead_of_overflowing(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mail = laravel::mail::fake();
+    let ann = common::user("Ann").await?;
+    let task = common::task("T", None, None).await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("tasks.due", r(&ann)).about(r(&task)))
+        .await?;
+    mail.assert_sent_where::<NotificationMail>(|sent| sent.headers().iter().any(|(key, _)| key == "List-Unsubscribe"));
+    Ok(())
+}
