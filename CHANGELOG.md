@@ -11,7 +11,8 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 - `NotificationsServiceProvider::policy::<User, Task, _, _>(TaskPolicy::view)`: the default access
   check asks a subject's `#[policy]` ability (PHP's `notifications.access.ability`); the doctor warns
   about a subject without one.
-- `ModelRef`, `RefKey` and `RenderReference` re-exported at the crate root.
+- `ModelRef`, `RefKey`, `RenderReference` and `async_trait` re-exported at the crate root.
+- `notifications:install` prints the setup steps (the PHP command also publishes).
 - The Laravel Rust twin of `notifications-for-laravel` 1.4.0, on the same tables and wire formats:
   typed notification types, a per-user inbox with collapsing windows and contexts, leading and
   trailing mail with folding, quiet hours, daily and weekly digests, reminders before, after or at

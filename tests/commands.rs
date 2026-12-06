@@ -135,3 +135,15 @@ async fn reminders_sync_backfills_every_type_or_one(app: Application) -> laravel
         .assert_error_output_contains("tasks.due:");
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn install_prints_the_next_steps(app: Application) {
+    app.command("notifications:install")
+        .await
+        .assert_successful()
+        .assert_output_contains("Next steps:")
+        .assert_output_contains("laravel migrate")
+        .assert_output_contains("schedule.command(\"notifications:sweep\").every_minute();")
+        .assert_output_contains("schedule.command(\"notifications:prune\").daily();")
+        .assert_output_contains("laravel notifications:doctor");
+}

@@ -1,5 +1,5 @@
 //! The console commands (PHP `SweepCommand`, `PruneCommand`, `TypesCommand`, `DoctorCommand`,
-//! `SyncRemindersCommand`), same names, arguments and output lines.
+//! `SyncRemindersCommand`, `InstallCommand`), same names, arguments and output lines.
 
 use laravel::console::{Console, command};
 
@@ -30,6 +30,26 @@ pub async fn sweep(
         "Deliveries: {}, digests: {}, reminders: {}, escalations: {}, expired claims: {}.",
         report.deliveries, report.digests, report.reminders, report.escalations, report.expired
     ));
+    Ok(0)
+}
+
+/// Print the setup steps (the migrations run with the app; Laravel Rust has nothing to publish)
+#[command("notifications:install")]
+pub async fn install(console: &mut Console) -> laravel::Result<u8> {
+    console.info("The notifications migrations run with your app (NOTIFICATIONS_RUN_MIGRATIONS=true).");
+    console.line("");
+    console.line("Next steps:");
+    console.line("  1. laravel migrate (options-for-rust-laravel's migration too, for preferences)");
+    console.line("  2. Schedule the sweep and the prune (your Application::configure()):");
+    console.line("     .with_schedule(|schedule, _| {");
+    console.line("         schedule.command(\"notifications:sweep\").every_minute();");
+    console.line("         schedule.command(\"notifications:prune\").daily();");
+    console.line("     })");
+    console.line(
+        "  3. Implement NotificationModel and ReceivesNotifications on your User and register it with \
+         .model::<User>(); reminder subjects with .reminder_subject::<M>().",
+    );
+    console.line("  4. Register your types with .kind(...) and run laravel notifications:doctor.");
     Ok(0)
 }
 
