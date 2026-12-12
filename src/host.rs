@@ -345,10 +345,21 @@ impl HostModels {
             .unwrap_or_else(PoisonError::into_inner)
             .get(morph)
             .cloned();
-        match lister {
-            Some(lister) => lister(after, limit).await.map_err(NotificationsError::from),
-            None => Ok(Vec::new()),
+        let Some(lister) = lister else {
+            return Ok(Vec::new());
+        };
+        let page = lister(after.clone(), limit).await.map_err(NotificationsError::from)?;
+        // The cursor's own row again means the next page would repeat this one forever: Laravel
+        // Rust binds a ULID upper case, so lower-case ULIDs (PHP's `HasUlids`) all compare greater.
+        if let Some(after) = after
+            && page.iter().any(|host| host.reference().id == after)
+        {
+            return Err(laravel::Error::msg(format!(
+                "Paging [{morph}] stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+            ))
+            .into());
         }
+        Ok(page)
     }
 
     /// Loads every model `references` name, one query per morph and per 1,000 keys; unknown

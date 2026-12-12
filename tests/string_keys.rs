@@ -180,3 +180,109 @@ async fn package_rows_are_keyed_by_the_built_type(app: Application) -> laravel::
     assert!(error.contains("NOTIFICATIONS_PRIMARY_KEY_TYPE"), "{error}");
     Ok(())
 }
+
+// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
+// lower-case subject keys never moves: the backfill stops with an error instead of repeating a page
+// forever.
+#[cfg(subject_keys = "ulid")]
+#[laravel::test(app = common::create)]
+async fn a_backfill_over_lower_case_ulids_stops_instead_of_looping(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let rows: Vec<_> = (0..201)
+        .map(|_| {
+            laravel::db::values! {
+                id: laravel::str::ulid().to_string().to_ascii_lowercase(),
+                title: "Lower",
+            }
+        })
+        .collect();
+    laravel::db::table("tasks").insert(rows).await?;
+    let walked = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        notifications().await?.backfill_reminders("tasks.due").await
+    })
+    .await;
+    let Ok(walked) = walked else {
+        panic!("it repeated a page forever");
+    };
+    // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
+    // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
+    // so there it may finish.
+    if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
+        let Err(error) = walked else {
+            panic!("the backfill must stop with an error, got {walked:?}");
+        };
+        assert!(error.to_string().contains("did not move past"), "{error}");
+    }
+    Ok(())
+}
+
+// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a chunked delete
+// over lower-case package keys removes nothing and reads the same chunk again: the prune stops with
+// an error instead of looping forever.
+#[cfg(primary_ids = "ulid")]
+mod lower_case_ulids {
+    use super::*;
+    use laravel::db::{self, col, values};
+    use notifications_for_rust_laravel::NotificationId;
+    use notifications_for_rust_laravel::enums::DeliveryStatus;
+    use notifications_for_rust_laravel::models::NotificationDelivery;
+
+    async fn lower(table: &str, id: NotificationId) -> laravel::Result<()> {
+        db::table(table)
+            .filter(col("id").eq(id))
+            .update(values! { id: id.to_string().to_ascii_lowercase() })
+            .await?;
+        Ok(())
+    }
+
+    async fn stops(app: &Application) -> laravel::Result<()> {
+        app.travel((3 * 365 * 24).hours());
+        let pruned = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+            notifications().await?.prune().await
+        })
+        .await;
+        let Ok(pruned) = pruned else {
+            panic!("it repeated a page forever");
+        };
+        // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
+        // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
+        // so there it may finish.
+        if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
+            let Err(error) = pruned else {
+                panic!("the prune must stop with an error, got {pruned:?}");
+            };
+            assert!(error.to_string().contains("did not move past"), "{error}");
+        }
+        Ok(())
+    }
+
+    #[laravel::test(app = common::create)]
+    async fn pruning_inbox_items_stops(app: Application) -> laravel::Result<()> {
+        for _ in 0..500 {
+            let now = laravel::now().timestamp();
+            let item =
+                laravel::model::create!(InboxItem::factory() { read_at: Some(now), archived_at: Some(now) }).await?;
+            lower("notification_inbox_items", item.id).await?;
+        }
+        stops(&app).await
+    }
+
+    #[laravel::test(app = common::create)]
+    async fn pruning_deliveries_stops(app: Application) -> laravel::Result<()> {
+        for _ in 0..500 {
+            let delivery =
+                laravel::model::create!(NotificationDelivery::factory() { status: DeliveryStatus::Sent }).await?;
+            lower("notification_deliveries", delivery.id).await?;
+        }
+        stops(&app).await
+    }
+
+    #[laravel::test(app = common::create)]
+    async fn pruning_receipts_stops(app: Application) -> laravel::Result<()> {
+        for _ in 0..500 {
+            let receipt = NotificationReceipt::factory().create().await?;
+            lower("notification_receipts", receipt.id).await?;
+        }
+        stops(&app).await
+    }
+}
