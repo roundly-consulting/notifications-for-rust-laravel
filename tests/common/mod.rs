@@ -12,8 +12,9 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use notifications_for_rust_laravel::reminders::ReminderRule;
 use notifications_for_rust_laravel::{
-    Channel, Context, MailStrategy, NotificationModel, NotificationSubject, NotificationsServiceProvider, Priority,
-    ReceivesNotifications, Recipients, Reminder, TypeBuilder, async_trait,
+    Channel, Context, ContextKey, HostKey, MailStrategy, NotificationModel, NotificationSubject,
+    NotificationsServiceProvider, Priority, ReceivesNotifications, Recipients, Reminder, SubjectKey, TypeBuilder,
+    async_trait,
 };
 use options_for_rust_laravel::OptionsServiceProvider;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -23,14 +24,15 @@ laravel::db::migrations!(pub fn fixture_migrations = "tests/migrations");
 
 pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
+// The fixtures' keys follow the build's key axes, so the suite runs in every key-type build.
 #[model(table = "users", morph = "User")]
 pub struct User {
-    pub id: i64,
+    pub id: HostKey,
     pub name: Option<String>,
     pub email: Option<String>,
     pub locale: Option<String>,
     pub timezone: Option<String>,
-    pub team_id: Option<i64>,
+    pub team_id: Option<ContextKey>,
     pub role: Option<String>,
 }
 
@@ -48,9 +50,9 @@ impl NotificationModel for User {
 impl ReceivesNotifications for User {}
 
 impl Authenticatable for User {
-    type Id = i64;
+    type Id = HostKey;
 
-    fn auth_id(&self) -> i64 {
+    fn auth_id(&self) -> HostKey {
         self.id
     }
 
@@ -65,9 +67,9 @@ impl Authenticatable for User {
 
 #[model(table = "tasks", morph = "Task")]
 pub struct Task {
-    pub id: i64,
+    pub id: SubjectKey,
     pub title: String,
-    pub owner_id: Option<i64>,
+    pub owner_id: Option<HostKey>,
     pub due_at: Option<Timestamp>,
     pub starts_on: Option<String>,
     pub deleted_at: Option<Timestamp>,
@@ -91,7 +93,7 @@ impl NotificationSubject for Task {}
 
 #[model(table = "teams", morph = "Team")]
 pub struct Team {
-    pub id: i64,
+    pub id: ContextKey,
     pub name: String,
 }
 
@@ -106,8 +108,12 @@ impl NotificationModel for Team {
     }
 }
 
-pub fn r<M: laravel::model::Model<Key = i64>>(model: &M) -> ModelRef {
-    ModelRef::new(M::META.morph, *M::META.key.get(model))
+pub fn r<M>(model: &M) -> ModelRef
+where
+    M: laravel::model::Model,
+    M::Key: Into<package_toolkit_for_rust_laravel::reference::RefKey>,
+{
+    ModelRef::of(model)
 }
 
 fn data_str(payload: &notifications_for_rust_laravel::NotificationPayload, key: &str) -> String {
@@ -215,6 +221,27 @@ pub fn environment(envs: &[(&str, &str)]) -> Vec<(String, String)> {
             std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned()),
         ),
         ("QUEUE_CONNECTION".to_owned(), "sync".to_owned()),
+        // The key types this build stores (the features pick them).
+        (
+            "NOTIFICATIONS_KEY_TYPE".to_owned(),
+            notifications_for_rust_laravel::host_key_type().to_owned(),
+        ),
+        (
+            "NOTIFICATIONS_SUBJECT_KEY_TYPE".to_owned(),
+            notifications_for_rust_laravel::subject_key_type().to_owned(),
+        ),
+        (
+            "NOTIFICATIONS_CONTEXT_KEY_TYPE".to_owned(),
+            notifications_for_rust_laravel::context_key_type().to_owned(),
+        ),
+        (
+            "NOTIFICATIONS_PRIMARY_KEY_TYPE".to_owned(),
+            notifications_for_rust_laravel::primary_key_type().to_owned(),
+        ),
+        (
+            "OPTIONS_KEY_TYPE".to_owned(),
+            notifications_for_rust_laravel::host_key_type().to_owned(),
+        ),
         ("APP_URL".to_owned(), "https://app.test".to_owned()),
         (
             "APP_KEY".to_owned(),
@@ -261,7 +288,7 @@ pub async fn user(name: &str) -> laravel::Result<User> {
     .await
 }
 
-pub async fn user_in(name: &str, team: i64, role: &str) -> laravel::Result<User> {
+pub async fn user_in(name: &str, team: ContextKey, role: &str) -> laravel::Result<User> {
     create!(User {
         name: Some(name.to_owned()),
         email: Some(format!("{}@example.test", name.to_lowercase())),
@@ -315,4 +342,21 @@ pub fn record_reads() -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
         }
     });
     reads
+}
+
+/// The `n`th package row key of this build's type, for calls on rows that may not exist.
+#[must_use]
+pub fn item(n: u8) -> notifications_for_rust_laravel::NotificationId {
+    #[cfg(primary_ids = "bigint")]
+    {
+        i64::from(n)
+    }
+    #[cfg(primary_ids = "uuid")]
+    {
+        laravel::str::Uuid::from_u128(u128::from(n))
+    }
+    #[cfg(primary_ids = "ulid")]
+    {
+        laravel::str::Ulid::from(u128::from(n))
+    }
 }

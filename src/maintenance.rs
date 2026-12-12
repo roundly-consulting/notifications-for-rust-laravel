@@ -104,7 +104,7 @@ pub(crate) async fn prune() -> Result<PruneReport> {
         .pluck(DigestRun::id)
         .await?;
     for chunk in candidates.chunks(500) {
-        let busy: Vec<Option<i64>> = NotificationDelivery::query()
+        let busy: Vec<Option<crate::NotificationId>> = NotificationDelivery::query()
             .filter(NotificationDelivery::digest_run_id.is_in(chunk.to_vec()))
             .filter(NotificationDelivery::status.is_in([
                 DeliveryStatus::Digest,
@@ -114,7 +114,7 @@ pub(crate) async fn prune() -> Result<PruneReport> {
             ]))
             .pluck(NotificationDelivery::digest_run_id)
             .await?;
-        let ids: Vec<i64> = chunk.iter().copied().filter(|id| !busy.contains(&Some(*id))).collect();
+        let ids: Vec<crate::NotificationId> = chunk.iter().copied().filter(|id| !busy.contains(&Some(*id))).collect();
         if !ids.is_empty() {
             report.digest_runs += DigestRun::query().filter(DigestRun::id.is_in(ids)).delete().await?;
         }
@@ -131,12 +131,12 @@ pub(crate) async fn prune() -> Result<PruneReport> {
         .pluck(NotificationReminder::id)
         .await?;
     for chunk in candidates.chunks(500) {
-        let busy: Vec<Option<i64>> = NotificationReminder::query()
+        let busy: Vec<Option<crate::NotificationId>> = NotificationReminder::query()
             .filter(NotificationReminder::parent_id.is_in(chunk.to_vec()))
             .filter(NotificationReminder::status.is_in([ReminderStatus::Pending, ReminderStatus::Firing]))
             .pluck(NotificationReminder::parent_id)
             .await?;
-        let ids: Vec<i64> = chunk.iter().copied().filter(|id| !busy.contains(&Some(*id))).collect();
+        let ids: Vec<crate::NotificationId> = chunk.iter().copied().filter(|id| !busy.contains(&Some(*id))).collect();
         if !ids.is_empty() {
             report.reminders += NotificationReminder::query()
                 .filter(NotificationReminder::id.is_in(ids))

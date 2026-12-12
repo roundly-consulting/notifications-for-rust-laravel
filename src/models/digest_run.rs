@@ -10,11 +10,11 @@ use crate::enums::{DigestFrequency, DigestRunStatus};
 #[model(table = "notification_digest_runs")]
 pub struct DigestRun {
     /// The key.
-    pub id: i64,
+    pub id: crate::NotificationId,
     /// The recipient's morph name.
     pub recipient_type: String,
     /// The recipient's key.
-    pub recipient_id: i64,
+    pub recipient_id: crate::HostKey,
     /// The frequency.
     pub frequency: DigestFrequency,
     /// The period (`2026-03-28`, `2026-W14`, `off-…`).
@@ -51,10 +51,10 @@ impl DigestRun {
 pub struct DigestRunFactory;
 
 impl DigestRunFactory {
-    fn definition(_fake: &mut Faker) -> impl IntoCreate<DigestRun> {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<DigestRun> {
         create!(DigestRun {
             recipient_type: "user",
-            recipient_id: 1_i64,
+            recipient_id: crate::key_types::placeholder::<crate::HostKey>(fake),
             frequency: DigestFrequency::Daily,
             period: "2026-01-01",
             status: DigestRunStatus::Pending,

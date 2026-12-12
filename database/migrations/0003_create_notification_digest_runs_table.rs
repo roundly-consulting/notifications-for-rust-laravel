@@ -5,8 +5,18 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("notification_digest_runs", |table| {
+            #[cfg(primary_ids = "bigint")]
             table.id();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("id").primary();
+            #[cfg(user_keys = "bigint")]
             table.morphs("recipient");
+            #[cfg(user_keys = "uuid")]
+            table.uuid_morphs("recipient");
+            #[cfg(user_keys = "ulid")]
+            table.ulid_morphs("recipient");
             table.string("frequency").length(16);
             table.string("period").length(16);
             table.string("status").length(16);

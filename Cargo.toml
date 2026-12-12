@@ -20,6 +20,23 @@ include = ["src/**", "resources/**", "database/**", "build.rs", "Cargo.toml", "R
 sqlite = ["laravel-rust/database-sqlite", "package-toolkit-for-rust-laravel/sqlite", "options-for-rust-laravel/sqlite"]
 postgres = ["laravel-rust/database-postgres", "package-toolkit-for-rust-laravel/postgres", "options-for-rust-laravel/postgres"]
 mysql = ["laravel-rust/database-mysql", "package-toolkit-for-rust-laravel/mysql", "options-for-rust-laravel/mysql"]
+## Users (recipients, actors, acknowledgers) keyed by UUID (`NOTIFICATIONS_KEY_TYPE=uuid`); preferences
+## live in options, so options takes the same key type. Subjects and contexts follow unless their
+## own feature below says otherwise.
+uuid-keys = ["options-for-rust-laravel/uuid-keys"]
+## Users keyed by ULID (`NOTIFICATIONS_KEY_TYPE=ulid`).
+ulid-keys = ["options-for-rust-laravel/ulid-keys"]
+## Subjects keyed by integer, UUID or ULID whatever the users are (`NOTIFICATIONS_SUBJECT_KEY_TYPE`).
+bigint-subject-keys = []
+uuid-subject-keys = []
+ulid-subject-keys = []
+## Context models keyed by integer, UUID or ULID whatever the users are (`NOTIFICATIONS_CONTEXT_KEY_TYPE`).
+bigint-context-keys = []
+uuid-context-keys = []
+ulid-context-keys = []
+## The package tables' own key as a version 7 UUID / ULID (`NOTIFICATIONS_PRIMARY_KEY_TYPE`).
+uuid-ids = []
+ulid-ids = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

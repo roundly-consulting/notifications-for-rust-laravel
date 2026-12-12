@@ -5,13 +5,38 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("notification_deliveries", |table| {
+            #[cfg(primary_ids = "bigint")]
             table.id();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("id").primary();
+            #[cfg(user_keys = "bigint")]
             table.morphs("recipient");
+            #[cfg(user_keys = "uuid")]
+            table.uuid_morphs("recipient");
+            #[cfg(user_keys = "ulid")]
+            table.ulid_morphs("recipient");
             table.string("type").length(100);
             table.string("channel").length(16).default("mail");
+            #[cfg(subject_keys = "bigint")]
             table.nullable_morphs("subject");
+            #[cfg(subject_keys = "uuid")]
+            table.nullable_uuid_morphs("subject");
+            #[cfg(subject_keys = "ulid")]
+            table.nullable_ulid_morphs("subject");
+            #[cfg(primary_ids = "bigint")]
             table.foreign_id("inbox_item_id").nullable();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("inbox_item_id").nullable();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("inbox_item_id").nullable();
+            #[cfg(primary_ids = "bigint")]
             table.foreign_id("digest_run_id").nullable();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("digest_run_id").nullable();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("digest_run_id").nullable();
             table.string("digest_frequency").length(16).nullable();
             table.string("digest_period").length(16).nullable();
             table.string("status").length(16);
@@ -22,7 +47,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.integer("events_count").unsigned().default("1");
             table.date_time("first_event_at");
             table.date_time("last_event_at");
+            #[cfg(user_keys = "bigint")]
             table.nullable_morphs("actor");
+            #[cfg(user_keys = "uuid")]
+            table.nullable_uuid_morphs("actor");
+            #[cfg(user_keys = "ulid")]
+            table.nullable_ulid_morphs("actor");
             table.string("context_key").length(191).nullable();
             table.string("context_label").length(255).nullable();
             table.json("data");

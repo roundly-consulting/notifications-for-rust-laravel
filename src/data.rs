@@ -33,7 +33,7 @@ pub struct SendNotification {
     /// Escalations armed when nobody acknowledges.
     pub escalations: Vec<EscalationRule>,
     pub(crate) escalation_level: i64,
-    pub(crate) reminder_id: Option<i64>,
+    pub(crate) reminder_id: Option<crate::NotificationId>,
     pub(crate) reminder: Option<ReminderReference>,
     pub(crate) problem: Option<NotificationsError>,
 }
@@ -134,9 +134,9 @@ pub struct RecipientOutcome {
     /// The mail outcome.
     pub mail: MailOutcome,
     /// The inbox item written.
-    pub inbox_item_id: Option<i64>,
+    pub inbox_item_id: Option<crate::NotificationId>,
     /// The delivery written.
-    pub delivery_id: Option<i64>,
+    pub delivery_id: Option<crate::NotificationId>,
 }
 
 /// What a send did.

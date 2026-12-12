@@ -12,7 +12,7 @@ use crate::contract::NotificationsApi;
 use crate::data::{InboxMessage, PruneReport, SendNotification, SendResult, SweepReport};
 use crate::enums::{CancelReason, Channel, DigestFrequency, NotificationOperation, ReminderKind, UnsubscribeOutcome};
 use crate::error::Result;
-use crate::host::{HostModels, int_key};
+use crate::host::HostModels;
 use crate::inbox::InboxFilter;
 use crate::mail::UnsubscribeResult;
 use crate::manager::NotificationsManager;
@@ -71,7 +71,7 @@ pub struct RecordedOperation {
     /// The snooze end.
     pub until: Option<Timestamp>,
     /// The inbox item.
-    pub item: Option<i64>,
+    pub item: Option<crate::NotificationId>,
 }
 
 impl RecordedOperation {
@@ -101,7 +101,7 @@ impl RecordedOperation {
 /// Whether two references name the same model (`"5"` and `5` do, `"05"` doesn't).
 fn same(a: &ModelRef, b: &ModelRef) -> bool {
     a.kind == b.kind
-        && match (int_key(&a.id), int_key(&b.id)) {
+        && match (a.id.as_int(), b.id.as_int()) {
             (Some(a), Some(b)) => a == b,
             _ => a.id == b.id,
         }
@@ -915,7 +915,7 @@ impl NotificationsApi for NotificationsFake {
         Ok(None)
     }
 
-    async fn mark_read(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn mark_read(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         self.inbox_op(NotificationOperation::MarkRead, recipient, Some(item));
         if self.runs(NotificationOperation::MarkRead) {
             return real().mark_read(recipient, item).await;
@@ -923,7 +923,7 @@ impl NotificationsApi for NotificationsFake {
         Ok(())
     }
 
-    async fn mark_unread(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn mark_unread(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         self.inbox_op(NotificationOperation::MarkUnread, recipient, Some(item));
         if self.runs(NotificationOperation::MarkUnread) {
             return real().mark_unread(recipient, item).await;
@@ -939,7 +939,7 @@ impl NotificationsApi for NotificationsFake {
         Ok(0)
     }
 
-    async fn archive(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn archive(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         self.inbox_op(NotificationOperation::Archive, recipient, Some(item));
         if self.runs(NotificationOperation::Archive) {
             return real().archive(recipient, item).await;
@@ -947,7 +947,7 @@ impl NotificationsApi for NotificationsFake {
         Ok(())
     }
 
-    async fn unarchive(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn unarchive(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         self.inbox_op(NotificationOperation::Unarchive, recipient, Some(item));
         if self.runs(NotificationOperation::Unarchive) {
             return real().unarchive(recipient, item).await;
@@ -955,7 +955,7 @@ impl NotificationsApi for NotificationsFake {
         Ok(())
     }
 
-    async fn delete(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn delete(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         self.inbox_op(NotificationOperation::Delete, recipient, Some(item));
         if self.runs(NotificationOperation::Delete) {
             return real().delete(recipient, item).await;
@@ -1242,7 +1242,7 @@ impl NotificationsApi for NotificationsFake {
 }
 
 impl NotificationsFake {
-    fn inbox_op(&self, operation: NotificationOperation, recipient: &ModelRef, item: Option<i64>) {
+    fn inbox_op(&self, operation: NotificationOperation, recipient: &ModelRef, item: Option<crate::NotificationId>) {
         let mut recorded = RecordedOperation::new(operation);
         recorded.recipient = Some(recipient.clone());
         recorded.item = item;

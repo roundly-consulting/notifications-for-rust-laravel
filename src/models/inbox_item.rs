@@ -13,11 +13,11 @@ use crate::host::ContextReference;
 #[model(table = "notification_inbox_items")]
 pub struct InboxItem {
     /// The key.
-    pub id: i64,
+    pub id: crate::NotificationId,
     /// The recipient's morph name.
     pub recipient_type: String,
     /// The recipient's key.
-    pub recipient_id: i64,
+    pub recipient_id: crate::HostKey,
     /// The type key.
     #[column("type")]
     #[serde(rename = "type")]
@@ -29,11 +29,11 @@ pub struct InboxItem {
     /// The subject's morph name.
     pub subject_type: Option<String>,
     /// The subject's key.
-    pub subject_id: Option<i64>,
+    pub subject_id: Option<crate::SubjectKey>,
     /// The context model's morph name.
     pub context_type: Option<String>,
     /// The context model's key.
-    pub context_id: Option<i64>,
+    pub context_id: Option<crate::ContextKey>,
     /// The context key.
     pub context_key: Option<String>,
     /// The context label (a snapshot).
@@ -41,7 +41,7 @@ pub struct InboxItem {
     /// The latest actor's morph name.
     pub actor_type: Option<String>,
     /// The latest actor's key.
-    pub actor_id: Option<i64>,
+    pub actor_id: Option<crate::HostKey>,
     /// How many events collapsed into it.
     #[default]
     pub count: i64,
@@ -56,7 +56,7 @@ pub struct InboxItem {
     /// Until when it collapses.
     pub collapse_until: Option<Timestamp>,
     /// The reminder it came from.
-    pub reminder_id: Option<i64>,
+    pub reminder_id: Option<crate::NotificationId>,
     /// The first event.
     pub first_event_at: Timestamp,
     /// The latest event.
@@ -129,7 +129,7 @@ impl InboxItemFactory {
         let now = crate::now();
         create!(InboxItem {
             recipient_type: "user",
-            recipient_id: 1_i64,
+            recipient_id: crate::key_types::placeholder::<crate::HostKey>(fake),
             kind: "general.notice",
             category: "general",
             priority: Priority::Normal,
@@ -146,7 +146,7 @@ impl InboxItemFactory {
     pub fn for_recipient(self, recipient: &ModelRef) -> Self {
         let (kind, id) = (
             recipient.kind.clone(),
-            crate::host::int_key(&recipient.id).unwrap_or_default(),
+            crate::key_types::user_key(&recipient.id).unwrap_or_default(),
         );
         self.state(move |item, _| item.recipient_type(&kind).recipient_id(id))
     }

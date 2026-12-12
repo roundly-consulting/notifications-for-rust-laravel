@@ -879,7 +879,7 @@ pub(crate) async fn recompute_deferred(user: &Host) -> Result<()> {
     use crate::models::NotificationDelivery;
     let config = NotificationsConfig::current();
     let reference = user.reference();
-    let Some(id) = crate::host::int_key(&reference.id) else {
+    let Some(id) = crate::key_types::user_key(&reference.id) else {
         return Ok(());
     };
     let now = crate::now();

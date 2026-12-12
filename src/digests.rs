@@ -96,7 +96,12 @@ async fn render(
 }
 
 /// The run for a recipient, frequency and period, created when missing.
-async fn first_or_create(recipient: &ModelRef, id: i64, frequency: DigestFrequency, period: &str) -> Result<DigestRun> {
+async fn first_or_create(
+    recipient: &ModelRef,
+    id: crate::HostKey,
+    frequency: DigestFrequency,
+    period: &str,
+) -> Result<DigestRun> {
     let find = async || -> Result<Option<DigestRun>> {
         Ok(DigestRun::query()
             .filter(DigestRun::recipient_type.eq(recipient.kind.clone()))
@@ -177,7 +182,12 @@ async fn finish(run: &DigestRun, status: DigestRunStatus, entries_reason: Option
     Ok(())
 }
 
-fn parked(kind: &str, id: i64, frequency: DigestFrequency, period: &str) -> laravel::db::Builder<NotificationDelivery> {
+fn parked(
+    kind: &str,
+    id: crate::HostKey,
+    frequency: DigestFrequency,
+    period: &str,
+) -> laravel::db::Builder<NotificationDelivery> {
     NotificationDelivery::query()
         .filter(NotificationDelivery::status.eq(DeliveryStatus::Digest))
         .filter(NotificationDelivery::digest_run_id.is_null())
@@ -194,21 +204,22 @@ pub(crate) async fn send_due() -> Result<u64> {
     let mut started = 0;
     // The distinct groups only (PHP selects the four columns `distinct`): a backlog after
     // downtime never hydrates every parked delivery.
-    let due: Vec<(String, i64, Option<DigestFrequency>, Option<String>)> = db::table("notification_deliveries")
-        .select([
-            col("recipient_type"),
-            col("recipient_id"),
-            col("digest_frequency"),
-            col("digest_period"),
-        ])
-        .distinct()
-        .filter(col("status").eq(DeliveryStatus::Digest))
-        .filter(col("digest_run_id").is_null())
-        .filter(col("send_after").le(now))
-        .filter(col("deleted_at").is_null())
-        .get()
-        .await?;
-    let groups: BTreeSet<(String, i64, DigestFrequency, String)> = due
+    let due: Vec<(String, crate::HostKey, Option<DigestFrequency>, Option<String>)> =
+        db::table("notification_deliveries")
+            .select([
+                col("recipient_type"),
+                col("recipient_id"),
+                col("digest_frequency"),
+                col("digest_period"),
+            ])
+            .distinct()
+            .filter(col("status").eq(DeliveryStatus::Digest))
+            .filter(col("digest_run_id").is_null())
+            .filter(col("send_after").le(now))
+            .filter(col("deleted_at").is_null())
+            .get()
+            .await?;
+    let groups: BTreeSet<(String, crate::HostKey, DigestFrequency, String)> = due
         .into_iter()
         .filter_map(|(kind, id, frequency, period)| Some((kind, id, frequency?, period?)))
         .collect();
@@ -269,7 +280,7 @@ pub(crate) async fn send_due() -> Result<u64> {
 
 async fn roll_over(
     recipient: &ModelRef,
-    id: i64,
+    id: crate::HostKey,
     frequency: DigestFrequency,
     period: &str,
     models: &HostModels,
@@ -304,7 +315,7 @@ async fn roll_over(
 }
 
 /// Sends one claimed run (PHP `SendDigestAction`).
-pub(crate) async fn send(run_id: i64) -> Result<()> {
+pub(crate) async fn send(run_id: crate::NotificationId) -> Result<()> {
     let config = NotificationsConfig::current();
     let Some(run) = DigestRun::query().find(run_id).await? else {
         return Ok(());
@@ -381,7 +392,7 @@ pub(crate) async fn send(run_id: i64) -> Result<()> {
         laravel::report(error);
         return failed(&run, &config).await;
     }
-    let ids: Vec<i64> = entries.iter().map(|entry| entry.delivery.id).collect();
+    let ids: Vec<crate::NotificationId> = entries.iter().map(|entry| entry.delivery.id).collect();
     let count = i64::try_from(ids.len()).unwrap_or(i64::MAX);
     NotificationDelivery::query()
         .filter(NotificationDelivery::id.is_in(ids))
@@ -422,7 +433,7 @@ pub(crate) async fn preview(user: &Host) -> Result<Option<NotificationMail>> {
     let reference = user.reference();
     let types = TypeRegistry::current().await;
     let models = HostModels::current().await;
-    let Some(id) = crate::host::int_key(&reference.id) else {
+    let Some(id) = crate::key_types::user_key(&reference.id) else {
         return Ok(None);
     };
     let rows = NotificationDelivery::query()

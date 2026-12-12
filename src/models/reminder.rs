@@ -13,7 +13,7 @@ use crate::enums::{CancelReason, ReminderKind, ReminderStatus};
 #[model(table = "notification_reminders")]
 pub struct NotificationReminder {
     /// The key.
-    pub id: i64,
+    pub id: crate::NotificationId,
     /// A reminder or an escalation.
     pub kind: ReminderKind,
     /// The type key.
@@ -25,7 +25,7 @@ pub struct NotificationReminder {
     /// The subject's morph name.
     pub subject_type: String,
     /// The subject's key.
-    pub subject_id: i64,
+    pub subject_id: crate::SubjectKey,
     /// The anchor attribute.
     pub anchor: Option<String>,
     /// The signed offset (`-P7D`).
@@ -38,7 +38,7 @@ pub struct NotificationReminder {
     #[default]
     pub level: i64,
     /// The reminder an escalation belongs to.
-    pub parent_id: Option<i64>,
+    pub parent_id: Option<crate::NotificationId>,
     /// The stored recipient spec.
     pub recipients: Option<Value>,
     /// The data it sends with.
@@ -56,7 +56,7 @@ pub struct NotificationReminder {
     /// Who acknowledged it (morph name).
     pub acknowledger_type: Option<String>,
     /// Who acknowledged it (key).
-    pub acknowledger_id: Option<i64>,
+    pub acknowledger_id: Option<crate::HostKey>,
     /// Why it was cancelled or skipped.
     pub cancel_reason: Option<CancelReason>,
     /// Fire attempts.
@@ -71,7 +71,7 @@ pub struct NotificationReminder {
     /// The recipient of a repeating chain (morph name).
     pub recipient_type: Option<String>,
     /// The recipient of a repeating chain (key).
-    pub recipient_id: Option<i64>,
+    pub recipient_id: Option<crate::HostKey>,
     /// Until when a snoozed chain stays quiet.
     pub snoozed_until: Option<Timestamp>,
 }
@@ -103,13 +103,13 @@ impl NotificationReminder {
 pub struct NotificationReminderFactory;
 
 impl NotificationReminderFactory {
-    fn definition(_fake: &mut Faker) -> impl IntoCreate<NotificationReminder> {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<NotificationReminder> {
         create!(NotificationReminder {
             kind: ReminderKind::Reminder,
             notification_type: "general.notice",
             rule: Some("manual"),
             subject_type: "subject",
-            subject_id: 1_i64,
+            subject_id: crate::key_types::placeholder::<crate::SubjectKey>(fake),
             due_at: crate::now(),
             level: 0_i64,
             status: ReminderStatus::Pending,

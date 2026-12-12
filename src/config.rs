@@ -90,16 +90,18 @@ pub struct NotificationsConfig {
     /// Run the package migrations (off when the host copies them).
     #[env("NOTIFICATIONS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
-    /// The key type of users, subjects and contexts (`bigint` only in this version).
+    /// The key type of users (recipients, actors, acknowledgers): `bigint`, `uuid` or `ulid`, the
+    /// type this build stores (the `uuid-keys` / `ulid-keys` feature). Must equal
+    /// `OPTIONS_KEY_TYPE`; the features keep the two builds in step.
     #[env("NOTIFICATIONS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
-    /// The subject key type (`bigint` only).
+    /// The subject key type; blank follows `key_type` (the `*-subject-keys` features).
     #[env("NOTIFICATIONS_SUBJECT_KEY_TYPE", default = "")]
     pub subject_key_type: String,
-    /// The context key type (`bigint` only).
+    /// The context-model key type; blank follows `key_type` (the `*-context-keys` features).
     #[env("NOTIFICATIONS_CONTEXT_KEY_TYPE", default = "")]
     pub context_key_type: String,
-    /// The package tables' own key type (`bigint` only).
+    /// The package tables' own key type (the `uuid-ids` / `ulid-ids` features).
     #[env("NOTIFICATIONS_PRIMARY_KEY_TYPE", default = "bigint")]
     pub primary_key_type: String,
     /// The app timezone calendar offsets and default quiet hours use (PHP `app.timezone`).
@@ -326,19 +328,34 @@ impl NotificationsConfig {
     // One check per setting, in the PHP config's order.
     #[allow(clippy::too_many_lines)]
     pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("NOTIFICATIONS_KEY_TYPE", self.key_type.as_str()),
-            ("NOTIFICATIONS_SUBJECT_KEY_TYPE", self.subject_key_type.as_str()),
-            ("NOTIFICATIONS_CONTEXT_KEY_TYPE", self.context_key_type.as_str()),
-            ("NOTIFICATIONS_PRIMARY_KEY_TYPE", self.primary_key_type.as_str()),
-        ] {
-            let value = value.trim();
-            if !value.is_empty() && value != "bigint" {
-                return Err(format!(
-                    "[{name}] must be \"bigint\": uuid and ulid keys are not supported by the Rust twin yet, [{value}] given."
-                ));
-            }
-        }
+        let users = key_type(
+            "NOTIFICATIONS_KEY_TYPE",
+            &self.key_type,
+            "bigint",
+            crate::host_key_type(),
+            "keys",
+        )?;
+        key_type(
+            "NOTIFICATIONS_SUBJECT_KEY_TYPE",
+            &self.subject_key_type,
+            users,
+            crate::subject_key_type(),
+            "subject-keys",
+        )?;
+        key_type(
+            "NOTIFICATIONS_CONTEXT_KEY_TYPE",
+            &self.context_key_type,
+            users,
+            crate::context_key_type(),
+            "context-keys",
+        )?;
+        key_type(
+            "NOTIFICATIONS_PRIMARY_KEY_TYPE",
+            &self.primary_key_type,
+            "bigint",
+            crate::primary_key_type(),
+            "ids",
+        )?;
         if zone(self.app_timezone.trim()).is_none() {
             return Err(format!(
                 "[APP_TIMEZONE] must be a timezone, [{}] given.",
@@ -445,4 +462,32 @@ fn rate_limit(max: &str, per: &Duration) -> Option<MailRateLimit> {
         max,
         per_seconds: per.total_seconds().max(1),
     })
+}
+
+/// A key-type setting (PHP `KeyType::fromConfig`: trimmed, any case, blank = `blank`), which must
+/// be the type this build stores. Returns the type it names.
+fn key_type(
+    name: &str,
+    value: &str,
+    blank: &'static str,
+    built: &'static str,
+    axis: &str,
+) -> Result<&'static str, String> {
+    let named = match value.trim().to_ascii_lowercase().as_str() {
+        "" => blank,
+        "bigint" => "bigint",
+        "uuid" => "uuid",
+        "ulid" => "ulid",
+        _ => {
+            return Err(format!(
+                "[{name}] must be one of bigint, uuid or ulid, [{value}] given."
+            ));
+        }
+    };
+    if named != built {
+        return Err(format!(
+            "[{name}] is \"{named}\", but this build stores {built} keys: enable the `{named}-{axis}` feature (or set [{name}] to \"{built}\")."
+        ));
+    }
+    Ok(named)
 }

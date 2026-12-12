@@ -95,11 +95,19 @@ async fn a_recipient_model_the_policy_does_not_take_is_denied(app: Application) 
     let _ = &app;
     let team = common::team("Ops").await?;
     let task = common::task("Open", None, None).await?;
-    let result = notifications()
+    let sent = notifications()
         .await?
         .send(SendNotification::new("tasks.watched", r(&team)).about(r(&task)))
-        .await?;
-    assert_eq!(result.inbox(InboxOutcome::NoAccess).len(), 1);
+        .await;
+    // A team keyed unlike the users can't be a recipient at all (a context-keys feature).
+    if notifications_for_rust_laravel::context_key_type() != notifications_for_rust_laravel::host_key_type() {
+        assert!(
+            matches!(sent, Err(NotificationsError::InvalidConfiguration(_))),
+            "{sent:?}"
+        );
+        return Ok(());
+    }
+    assert_eq!(sent?.inbox(InboxOutcome::NoAccess).len(), 1);
     Ok(())
 }
 

@@ -52,7 +52,7 @@ fn app_locale() {
 #[derive(Debug, Clone, Queueable)]
 pub struct DeliverMailJob {
     /// The delivery.
-    pub delivery_id: i64,
+    pub delivery_id: crate::NotificationId,
 }
 
 #[job(name = "notifications.deliver-mail")]
@@ -86,7 +86,7 @@ pub struct DeliverToRecipientsJob {
     /// The escalation level.
     pub escalation_level: i64,
     /// The reminder row.
-    pub reminder_id: Option<i64>,
+    pub reminder_id: Option<crate::NotificationId>,
     /// The reminder.
     pub reminder: Option<ReminderReference>,
 }
@@ -124,7 +124,7 @@ impl DeliverToRecipientsJob {
         // The chunk in one query per morph, delivered in the order it was given.
         let loaded = models.load_many(&self.recipients).await?;
         for reference in &self.recipients {
-            let Some(id) = crate::host::int_key(&reference.id) else {
+            let Some(id) = crate::key_types::user_key(&reference.id) else {
                 continue;
             };
             let key = crate::host::identity(&ModelRef::new(reference.kind.clone(), id));
@@ -140,7 +140,7 @@ impl DeliverToRecipientsJob {
 #[derive(Debug, Clone, Queueable)]
 pub struct SendDigestJob {
     /// The run.
-    pub run_id: i64,
+    pub run_id: crate::NotificationId,
 }
 
 #[job(name = "notifications.send-digest")]

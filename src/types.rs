@@ -26,7 +26,7 @@ pub const MAX_WINDOW_SECONDS: i64 = 86_400;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct ReminderReference {
     /// The reminder row.
-    pub id: i64,
+    pub id: crate::NotificationId,
     /// Its rule key.
     pub rule: Option<String>,
     /// Its signed offset.
@@ -47,7 +47,7 @@ pub struct NotificationPayload {
     /// The subject, when loaded.
     pub subject: Option<Host>,
     /// The subject's key, also when the subject is gone.
-    pub subject_key: Option<i64>,
+    pub subject_key: Option<crate::SubjectKey>,
     /// Who acted.
     pub actor: Option<Host>,
     /// The context.

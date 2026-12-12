@@ -11,9 +11,10 @@ use crate::config::NotificationsConfig;
 use crate::enums::{CancelReason, DeliveryStatus};
 use crate::error::{NotificationsError, Result};
 use crate::events::{InboxItemArchived, InboxItemUnarchived, InboxItemsRead};
-use crate::host::{Context, Host, HostModels, identity, int_key};
+use crate::host::{Context, Host, HostModels, identity};
+use crate::key_types::user_key;
 use crate::models::{InboxItem, NotificationDelivery};
-use crate::sending::{allows, key_of, present};
+use crate::sending::{allows, key_of, present, subject_key_of};
 use crate::types::TypeRegistry;
 
 /// Which items a listing shows.
@@ -119,7 +120,7 @@ pub struct InboxCounts {
 pub(crate) fn of(recipient: &ModelRef) -> Builder<InboxItem> {
     InboxItem::live()
         .filter(InboxItem::recipient_type.eq(recipient.kind.clone()))
-        .filter(InboxItem::recipient_id.eq(int_key(&recipient.id).unwrap_or(0)))
+        .filter(InboxItem::recipient_id.eq(user_key(&recipient.id).unwrap_or_default()))
 }
 
 fn filtered(mut query: Builder<InboxItem>, filter: &InboxFilter) -> Builder<InboxItem> {
@@ -240,7 +241,7 @@ pub(crate) async fn get(recipient: &Host, filter: &InboxFilter, limit: Option<u6
 }
 
 /// One item of `recipient`, or [`NotificationsError::InboxItemNotFound`].
-pub(crate) async fn find(recipient: &ModelRef, id: i64) -> Result<InboxItem> {
+pub(crate) async fn find(recipient: &ModelRef, id: crate::NotificationId) -> Result<InboxItem> {
     of(recipient)
         .filter(InboxItem::id.eq(id))
         .first()
@@ -249,7 +250,7 @@ pub(crate) async fn find(recipient: &ModelRef, id: i64) -> Result<InboxItem> {
 }
 
 /// One visible item.
-pub(crate) async fn find_visible(recipient: &Host, id: i64) -> Result<InboxItem> {
+pub(crate) async fn find_visible(recipient: &Host, id: crate::NotificationId) -> Result<InboxItem> {
     let item = find(&recipient.reference(), id).await?;
     if NotificationsConfig::current().recheck_on_read {
         let types = TypeRegistry::current().await;
@@ -277,7 +278,7 @@ pub(crate) async fn counts(recipient: &ModelRef) -> Result<InboxCounts> {
     let total = i64::try_from(base().count().await?).unwrap_or(i64::MAX);
     // Grouped in the database, one label read per context (PHP `selectRaw … groupBy` and
     // `labels()`): a polled endpoint never loads the inbox's history.
-    let Some(recipient_id) = int_key(&recipient.id) else {
+    let Some(recipient_id) = user_key(&recipient.id) else {
         return Ok(InboxCounts {
             unread,
             total,
@@ -321,7 +322,7 @@ pub(crate) async fn counts(recipient: &ModelRef) -> Result<InboxCounts> {
 }
 
 /// Marks one item read.
-pub(crate) async fn mark_read(recipient: &Host, id: i64) -> Result<InboxItem> {
+pub(crate) async fn mark_read(recipient: &Host, id: crate::NotificationId) -> Result<InboxItem> {
     let mut item = find(&recipient.reference(), id).await?;
     if item.read_at.is_none() {
         let now = crate::now();
@@ -340,7 +341,7 @@ pub(crate) async fn mark_read(recipient: &Host, id: i64) -> Result<InboxItem> {
 }
 
 /// Marks one item unread.
-pub(crate) async fn mark_unread(recipient: &ModelRef, id: i64) -> Result<InboxItem> {
+pub(crate) async fn mark_unread(recipient: &ModelRef, id: crate::NotificationId) -> Result<InboxItem> {
     let mut item = find(recipient, id).await?;
     if item.read_at.is_some() {
         laravel::model::update!(item {
@@ -365,7 +366,7 @@ pub(crate) async fn mark_all_read(recipient: &Host, filter: &InboxFilter) -> Res
     if items.is_empty() {
         return Ok(0);
     }
-    let ids: Vec<i64> = items.iter().map(|item| item.id).collect();
+    let ids: Vec<crate::NotificationId> = items.iter().map(|item| item.id).collect();
     let marked = of(&reference)
         .filter(InboxItem::id.is_in(ids.clone()))
         .filter(InboxItem::read_at.is_null())
@@ -378,13 +379,13 @@ pub(crate) async fn mark_all_read(recipient: &Host, filter: &InboxFilter) -> Res
     }
     .dispatch()
     .await?;
-    let reminders: Vec<i64> = items.iter().filter_map(|item| item.reminder_id).collect();
+    let reminders: Vec<crate::NotificationId> = items.iter().filter_map(|item| item.reminder_id).collect();
     crate::remind::acknowledge_read(&reminders, recipient).await?;
     Ok(marked)
 }
 
 /// Archives one item.
-pub(crate) async fn archive(recipient: &ModelRef, id: i64) -> Result<InboxItem> {
+pub(crate) async fn archive(recipient: &ModelRef, id: crate::NotificationId) -> Result<InboxItem> {
     let mut item = find(recipient, id).await?;
     if item.archived_at.is_none() {
         laravel::model::update!(item {
@@ -398,7 +399,7 @@ pub(crate) async fn archive(recipient: &ModelRef, id: i64) -> Result<InboxItem> 
 }
 
 /// Unarchives one item.
-pub(crate) async fn unarchive(recipient: &ModelRef, id: i64) -> Result<InboxItem> {
+pub(crate) async fn unarchive(recipient: &ModelRef, id: crate::NotificationId) -> Result<InboxItem> {
     let mut item = find(recipient, id).await?;
     if item.archived_at.is_some() {
         laravel::model::update!(item {
@@ -411,7 +412,7 @@ pub(crate) async fn unarchive(recipient: &ModelRef, id: i64) -> Result<InboxItem
 }
 
 /// Soft deletes one item.
-pub(crate) async fn delete(recipient: &ModelRef, id: i64) -> Result<()> {
+pub(crate) async fn delete(recipient: &ModelRef, id: crate::NotificationId) -> Result<()> {
     let mut item = find(recipient, id).await?;
     laravel::model::update!(item {
         open_key: None::<String>,
@@ -424,7 +425,7 @@ pub(crate) async fn delete(recipient: &ModelRef, id: i64) -> Result<()> {
 /// Removes a subject's items for everyone or one recipient, cancels its unsent mail and (for
 /// everyone) its pending reminders; the count removed (PHP `RevokeNotificationsAction`).
 pub(crate) async fn revoke(subject: &ModelRef, recipient: Option<&ModelRef>) -> Result<u64> {
-    let subject_id = key_of(subject, "subject")?;
+    let subject_id = subject_key_of(subject)?;
     let recipient_key = match recipient {
         Some(recipient) => Some((recipient.kind.clone(), key_of(recipient, "recipient")?)),
         None => None,
@@ -475,7 +476,7 @@ pub(crate) async fn revoke(subject: &ModelRef, recipient: Option<&ModelRef>) -> 
 
 /// Archives or deletes a deleted subject's items; the count (PHP `ForgetSubjectInboxAction`).
 pub(crate) async fn forget_subject(subject: &ModelRef, mode: &str) -> Result<u64> {
-    let subject_id = key_of(subject, "subject")?;
+    let subject_id = subject_key_of(subject)?;
     let items = || {
         InboxItem::live()
             .filter(InboxItem::subject_type.eq(subject.kind.clone()))

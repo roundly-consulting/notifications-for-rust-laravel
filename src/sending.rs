@@ -14,8 +14,9 @@ use crate::data::{RecipientOutcome, SendNotification};
 use crate::enums::{Channel, DeliveryStatus, DigestFrequency, InboxOutcome, MailOutcome, MailStrategy, Priority};
 use crate::error::{NotificationsError, Result};
 use crate::events::{InboxItemCreated, InboxItemUpdated, NotificationMailHeld, RecipientSkipped};
-use crate::host::{ContextReference, Host, HostModels, identity, int_key, is_trashed, resolve_context};
+use crate::host::{ContextReference, Host, HostModels, identity, is_trashed, resolve_context};
 use crate::jobs::DeliverMailJob;
+use crate::key_types::{HostKey, HostModelKey, SubjectKey, subject_key, user_key};
 use crate::models::{InboxItem, NotificationDelivery, NotificationReceipt};
 use crate::preferences;
 use crate::types::{NotificationPayload, NotificationType, ReminderReference, TypeRegistry, strategy_of, window_of};
@@ -40,7 +41,7 @@ pub(crate) struct PreparedSend {
     pub context: Option<ContextReference>,
     pub idempotency_key: Option<String>,
     pub escalation_level: i64,
-    pub reminder_id: Option<i64>,
+    pub reminder_id: Option<crate::NotificationId>,
     pub reminder: Option<ReminderReference>,
     pub at: Timestamp,
 }
@@ -68,7 +69,7 @@ impl PreparedSend {
             subject_key: self
                 .subject
                 .as_ref()
-                .and_then(|subject| int_key(&subject.reference().id)),
+                .and_then(|subject| subject_key(&subject.reference().id)),
             actor: self.actor.clone(),
             context: self.context.clone(),
             data: self.data.clone(),
@@ -127,8 +128,8 @@ pub(crate) fn split_stored(stored: &Value) -> (Map<String, Value>, bool, Option<
         .is_some_and(|level| level > 0);
     let reminder = meta.get("reminder").and_then(|stored| {
         let id = match stored.get("id")? {
-            Value::Number(id) => id.as_i64()?,
-            Value::String(id) => id.parse().ok()?,
+            Value::Number(id) => crate::NotificationId::from_ref(&id.as_i64()?.into())?,
+            Value::String(id) => crate::key_types::notification_id(id)?,
             _ => return None,
         };
         let due = stored.get("due_at")?.as_str()?;
@@ -144,16 +145,40 @@ pub(crate) fn split_stored(stored: &Value) -> (Map<String, Value>, bool, Option<
     (data, escalated, reminder)
 }
 
-/// The bigint key of a model in `role`, or the configuration error the PHP twin raises.
-pub(crate) fn key_of(reference: &ModelRef, role: &str) -> Result<i64> {
-    int_key(&reference.id).ok_or_else(|| {
-        let key = match role {
-            "subject" => "notifications.subject_key_type",
-            "context" => "notifications.context_key_type",
-            _ => "notifications.key_type",
+/// The key of a user (recipient, actor, acknowledger) in `role`, as this build stores it, or the
+/// configuration error the PHP twin raises for a key of another type.
+pub(crate) fn key_of(reference: &ModelRef, role: &str) -> Result<HostKey> {
+    checked_key(reference, role)
+}
+
+/// The key of a context model, as this build stores it, or the configuration error.
+pub(crate) fn context_key_of(reference: &ModelRef) -> Result<crate::ContextKey> {
+    checked_key(reference, "context")
+}
+
+/// The key of a subject, as this build stores it, or the configuration error.
+pub(crate) fn subject_key_of(reference: &ModelRef) -> Result<SubjectKey> {
+    checked_key(reference, "subject")
+}
+
+fn checked_key<K: HostModelKey>(reference: &ModelRef, role: &str) -> Result<K> {
+    K::from_ref(&reference.id).ok_or_else(|| {
+        // PHP `keyTypeKeyFor`: a blank subject / context setting follows `key_type`, so that is
+        // the setting to fix.
+        let config = NotificationsConfig::current();
+        let (key, built) = match role {
+            "subject" if !config.subject_key_type.trim().is_empty() => {
+                ("notifications.subject_key_type", crate::subject_key_type())
+            }
+            "context" if !config.context_key_type.trim().is_empty() => {
+                ("notifications.context_key_type", crate::context_key_type())
+            }
+            "subject" => ("notifications.key_type", crate::subject_key_type()),
+            "context" => ("notifications.key_type", crate::context_key_type()),
+            _ => ("notifications.key_type", crate::host_key_type()),
         };
         NotificationsError::InvalidConfiguration(format!(
-            "The {} key does not match configuration value [{key}] (bigint). Set [{key}] to the key type of {}.",
+            "The {} key does not match configuration value [{key}] ({built}). Set [{key}] to the key type of {}.",
             reference.kind, reference.kind
         ))
     })
@@ -234,7 +259,7 @@ pub(crate) async fn prepare(
     }
     assert_data(&input.data, config)?;
     if let Some(subject) = &input.subject {
-        key_of(subject, "subject")?;
+        subject_key_of(subject)?;
     }
     if let Some(actor) = &input.actor {
         key_of(actor, "actor")?;
@@ -279,14 +304,16 @@ pub(crate) async fn prepare(
 
 /// Records the idempotency receipt; `false` when this recipient already got this key.
 pub(crate) async fn claim_receipt(key: &str, recipient: &ModelRef) -> Result<bool> {
-    let inserted = db::table("notification_receipts")
-        .insert_or_ignore(values! {
-            key: keys::receipt(key),
-            recipient_type: recipient.kind.clone(),
-            recipient_id: key_of(recipient, "recipient")?,
-            created_at: crate::now(),
-        })
-        .await?;
+    let row = values! {
+        key: keys::receipt(key),
+        recipient_type: recipient.kind.clone(),
+        recipient_id: key_of(recipient, "recipient")?,
+        created_at: crate::now(),
+    };
+    // A string-keyed table gets its key here: a raw insert doesn't run the model's key source.
+    #[cfg(not(primary_ids = "bigint"))]
+    let row = row.set("id", crate::key_types::new_id());
+    let inserted = db::table("notification_receipts").insert_or_ignore(row).await?;
     Ok(inserted > 0)
 }
 
@@ -301,10 +328,10 @@ pub(crate) async fn reached_all(key: &str, recipients: &[Host]) -> Result<bool> 
     {
         return Ok(false);
     }
-    let mut by_type: Vec<(String, Vec<i64>)> = Vec::new();
+    let mut by_type: Vec<(String, Vec<HostKey>)> = Vec::new();
     for recipient in recipients {
         let reference = recipient.reference();
-        let Some(id) = int_key(&reference.id) else { continue };
+        let Some(id) = user_key(&reference.id) else { continue };
         match by_type.iter_mut().find(|(kind, _)| *kind == reference.kind) {
             Some((_, ids)) => ids.push(id),
             None => by_type.push((reference.kind, vec![id])),
@@ -410,13 +437,13 @@ async fn record_inbox_step(send: &PreparedSend, recipient: &Host) -> Result<(Inb
         category: send.kind.category(),
         priority: send.kind.priority(),
         subject_type: subject.as_ref().map(|subject| subject.kind.clone()),
-        subject_id: subject.as_ref().and_then(|subject| int_key(&subject.id)),
+        subject_id: subject.as_ref().and_then(|subject| subject_key(&subject.id)),
         context_type: send.context.as_ref().and_then(|context| context.kind.clone()),
         context_id: send.context.as_ref().and_then(|context| context.id),
         context_key: send.context.as_ref().map(|context| context.key.clone()),
         context_label: send.context.as_ref().map(|context| context.label.clone()),
         actor_type: actor.as_ref().map(|actor| actor.kind.clone()),
-        actor_id: actor.as_ref().and_then(|actor| int_key(&actor.id)),
+        actor_id: actor.as_ref().and_then(|actor| user_key(&actor.id)),
         count: 1_i64,
         data: send.stored(),
         title: title(send, &payload),
@@ -453,7 +480,7 @@ async fn collapse(item: InboxItem, send: &PreparedSend, recipient: &Host) -> Res
     .await?;
     if let Some(actor) = &send.actor {
         let actor = actor.reference();
-        let actor_id = int_key(&actor.id);
+        let actor_id = user_key(&actor.id);
         update!(item {
             actor_type: Some(actor.kind.clone()),
             actor_id: actor_id
@@ -489,7 +516,7 @@ pub(crate) async fn queue_mail(
 async fn fold(
     delivery: NotificationDelivery,
     send: &PreparedSend,
-    item_id: Option<i64>,
+    item_id: Option<crate::NotificationId>,
     full: bool,
 ) -> Result<NotificationDelivery> {
     let mut delivery = delivery;
@@ -509,7 +536,7 @@ async fn fold(
         .await?;
         if let Some(actor) = &send.actor {
             let actor = actor.reference();
-            let actor_id = int_key(&actor.id);
+            let actor_id = user_key(&actor.id);
             update!(delivery {
                 actor_type: Some(actor.kind.clone()),
                 actor_id: actor_id
@@ -524,7 +551,7 @@ async fn fold(
 async fn queue_mail_step(
     send: &PreparedSend,
     recipient: &Host,
-    item_id: Option<i64>,
+    item_id: Option<crate::NotificationId>,
 ) -> Result<(MailOutcome, NotificationDelivery)> {
     let config = NotificationsConfig::current();
     let kind = send.kind.as_ref();
@@ -580,7 +607,7 @@ async fn queue_mail_step(
             kind: kind.key().to_owned(),
             channel: Channel::Mail,
             subject_type: subject.as_ref().map(|subject| subject.kind.clone()),
-            subject_id: subject.as_ref().and_then(|subject| int_key(&subject.id)),
+            subject_id: subject.as_ref().and_then(|subject| subject_key(&subject.id)),
             inbox_item_id: item_id,
             open_key: window.map(|_| key.clone()),
             window_ends_at: window.map(|window| time::add(now, &window)),
@@ -588,7 +615,7 @@ async fn queue_mail_step(
             first_event_at: now,
             last_event_at: now,
             actor_type: actor.as_ref().map(|actor| actor.kind.clone()),
-            actor_id: actor.as_ref().and_then(|actor| int_key(&actor.id)),
+            actor_id: actor.as_ref().and_then(|actor| user_key(&actor.id)),
             context_key: send.context.as_ref().map(|context| context.key.clone()),
             context_label: send.context.as_ref().map(|context| context.label.clone()),
             data: send.stored(),
@@ -824,7 +851,7 @@ pub(crate) async fn inbox_message(
     }
     key_of(recipient, "recipient")?;
     if let Some(subject) = &message.subject {
-        key_of(subject, "subject")?;
+        subject_key_of(subject)?;
     }
     if let Some(actor) = &message.actor {
         key_of(actor, "actor")?;

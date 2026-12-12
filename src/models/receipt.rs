@@ -7,13 +7,13 @@ use laravel::time::Timestamp;
 #[model(table = "notification_receipts")]
 pub struct NotificationReceipt {
     /// The key.
-    pub id: i64,
+    pub id: crate::NotificationId,
     /// The receipt digest.
     pub key: String,
     /// The recipient's morph name.
     pub recipient_type: String,
     /// The recipient's key.
-    pub recipient_id: i64,
+    pub recipient_id: crate::HostKey,
     /// When it was written.
     pub created_at: Timestamp,
 }
@@ -27,7 +27,7 @@ impl NotificationReceiptFactory {
         create!(NotificationReceipt {
             key: crate::keys::receipt(&fake.uuid().to_string()),
             recipient_type: "user",
-            recipient_id: 1_i64,
+            recipient_id: crate::key_types::placeholder::<crate::HostKey>(fake),
             created_at: crate::now(),
         })
     }

@@ -12,11 +12,11 @@ use crate::enums::{CancelReason, Channel, DeliveryStatus, DigestFrequency};
 #[model(table = "notification_deliveries")]
 pub struct NotificationDelivery {
     /// The key.
-    pub id: i64,
+    pub id: crate::NotificationId,
     /// The recipient's morph name.
     pub recipient_type: String,
     /// The recipient's key.
-    pub recipient_id: i64,
+    pub recipient_id: crate::HostKey,
     /// The type key.
     #[column("type")]
     #[serde(rename = "type")]
@@ -26,11 +26,11 @@ pub struct NotificationDelivery {
     /// The subject's morph name.
     pub subject_type: Option<String>,
     /// The subject's key.
-    pub subject_id: Option<i64>,
+    pub subject_id: Option<crate::SubjectKey>,
     /// The inbox item of the same event.
-    pub inbox_item_id: Option<i64>,
+    pub inbox_item_id: Option<crate::NotificationId>,
     /// The digest run it went out with.
-    pub digest_run_id: Option<i64>,
+    pub digest_run_id: Option<crate::NotificationId>,
     /// The digest it is parked for.
     pub digest_frequency: Option<DigestFrequency>,
     /// The digest period it is parked for.
@@ -53,7 +53,7 @@ pub struct NotificationDelivery {
     /// The latest actor's morph name.
     pub actor_type: Option<String>,
     /// The latest actor's key.
-    pub actor_id: Option<i64>,
+    pub actor_id: Option<crate::HostKey>,
     /// The context key.
     pub context_key: Option<String>,
     /// The context label.
@@ -116,11 +116,11 @@ impl NotificationDelivery {
 pub struct NotificationDeliveryFactory;
 
 impl NotificationDeliveryFactory {
-    fn definition(_fake: &mut Faker) -> impl IntoCreate<NotificationDelivery> {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<NotificationDelivery> {
         let now = crate::now();
         create!(NotificationDelivery {
             recipient_type: "user",
-            recipient_id: 1_i64,
+            recipient_id: crate::key_types::placeholder::<crate::HostKey>(fake),
             kind: "general.notice",
             channel: Channel::Mail,
             status: DeliveryStatus::Pending,
@@ -138,7 +138,7 @@ impl NotificationDeliveryFactory {
     pub fn for_recipient(self, recipient: &ModelRef) -> Self {
         let (kind, id) = (
             recipient.kind.clone(),
-            crate::host::int_key(&recipient.id).unwrap_or_default(),
+            crate::key_types::user_key(&recipient.id).unwrap_or_default(),
         );
         self.state(move |delivery, _| delivery.recipient_type(&kind).recipient_id(id))
     }

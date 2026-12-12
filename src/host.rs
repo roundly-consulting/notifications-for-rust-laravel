@@ -16,6 +16,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::{NotificationsError, Result};
+use crate::key_types::HostModelKey;
 
 /// A host model the package notifies, notifies about, groups by or reads members from. Every
 /// method has a default; override the ones your model has (the PHP twin's capability
@@ -24,7 +25,7 @@ use crate::error::{NotificationsError, Result};
 ///
 /// Register each model with `NotificationsServiceProvider::new().model::<User>()`.
 #[async_trait]
-pub trait NotificationModel: Model<Key = i64> + Serialize + Clone + fmt::Debug + Send + Sync + 'static {
+pub trait NotificationModel: Model<Key: HostModelKey> + Serialize + Clone + fmt::Debug + Send + Sync + 'static {
     /// The name a mail greets (default: the `name` attribute).
     fn notification_name(&self) -> Option<String> {
         attribute_string(&attributes_of(self), "name")
@@ -167,12 +168,13 @@ pub fn identity(reference: &ModelRef) -> String {
 }
 
 /// The bigint key of a reference: integers, and canonical integer strings (`"5"`, never `"05"`).
+/// Keys of the configured types are read with [`crate::HostModelKey::from_ref`].
 #[must_use]
 pub fn int_key(key: &RefKey) -> Option<i64> {
     key.as_int()
 }
 
-type Loader = Arc<dyn Fn(i64) -> BoxFuture<'static, laravel::Result<Option<Host>>> + Send + Sync>;
+type Loader = Arc<dyn Fn(RefKey) -> BoxFuture<'static, laravel::Result<Option<Host>>> + Send + Sync>;
 
 /// The registered host models, by morph name.
 #[derive(Clone, Default)]
@@ -199,10 +201,10 @@ pub(crate) enum PolicyVerdict {
 }
 
 /// A page of rows after a key (keyset order), at most `limit`.
-type Lister = Arc<dyn Fn(Option<i64>, u64) -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
+type Lister = Arc<dyn Fn(Option<RefKey>, u64) -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
 
 /// The rows with these keys, in one query.
-type Batch = Arc<dyn Fn(Vec<i64>) -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
+type Batch = Arc<dyn Fn(Vec<RefKey>) -> BoxFuture<'static, laravel::Result<Vec<Host>>> + Send + Sync>;
 
 /// Rows read per page by [`HostModels::all`] and the backfill (PHP `chunkById(200)`).
 pub(crate) const PAGE: u64 = 200;
@@ -273,7 +275,15 @@ impl HostModels {
 
     /// Registers `M` under its morph name.
     pub fn register<M: NotificationModel>(&self) {
-        let loader: Loader = Arc::new(|id| Box::pin(async move { Ok(query::<M>().find(id).await?.map(host)) }));
+        // Each model reads its own key type from the reference; another spelling names no row.
+        let loader: Loader = Arc::new(|id| {
+            Box::pin(async move {
+                let Some(id) = M::Key::from_ref(&id) else {
+                    return Ok(None);
+                };
+                Ok(query::<M>().find(id).await?.map(host))
+            })
+        });
         self.loaders
             .write()
             .unwrap_or_else(PoisonError::into_inner)
@@ -281,7 +291,7 @@ impl HostModels {
         let lister: Lister = Arc::new(|after, limit| {
             Box::pin(async move {
                 let mut rows = query::<M>().order_by(M::META.key.asc()).limit(limit);
-                if let Some(after) = after {
+                if let Some(after) = after.as_ref().and_then(M::Key::from_ref) {
                     rows = rows.filter(M::META.key.gt(after));
                 }
                 Ok(rows.get().await?.into_iter().map(host).collect())
@@ -289,6 +299,7 @@ impl HostModels {
         });
         let batch: Batch = Arc::new(|ids| {
             Box::pin(async move {
+                let ids: Vec<M::Key> = ids.iter().filter_map(M::Key::from_ref).collect();
                 Ok(query::<M>()
                     .filter(M::META.key.is_in(ids))
                     .get()
@@ -315,10 +326,10 @@ impl HostModels {
         loop {
             let page = self.page(morph, after, PAGE).await?;
             let Some(last) = page.last() else { break };
-            after = int_key(&last.reference().id);
+            after = Some(last.reference().id);
             let full = u64::try_from(page.len()).unwrap_or(u64::MAX) >= PAGE;
             all.extend(page);
-            if !full || after.is_none() {
+            if !full {
                 break;
             }
         }
@@ -327,7 +338,7 @@ impl HostModels {
 
     /// Up to `limit` rows of the model registered under `morph`, by key, after the key `after`
     /// (a backfill walks its subjects this way).
-    pub async fn page(&self, morph: &str, after: Option<i64>, limit: u64) -> Result<Vec<Host>> {
+    pub async fn page(&self, morph: &str, after: Option<RefKey>, limit: u64) -> Result<Vec<Host>> {
         let lister = self
             .listers
             .read()
@@ -341,17 +352,18 @@ impl HostModels {
     }
 
     /// Loads every model `references` name, one query per morph and per 1,000 keys; unknown
-    /// morphs, non-bigint keys and gone rows are left out. Keyed by [`identity`].
+    /// morphs, keys the model doesn't store and gone rows are left out. Keyed by [`identity`].
     pub async fn load_many(&self, references: &[ModelRef]) -> Result<HashMap<String, Host>> {
-        let mut by_morph: HashMap<&str, Vec<i64>> = HashMap::new();
+        let mut by_morph: HashMap<&str, Vec<RefKey>> = HashMap::new();
         for reference in references {
-            if let Some(id) = int_key(&reference.id) {
-                by_morph.entry(reference.kind.as_str()).or_default().push(id);
-            }
+            by_morph
+                .entry(reference.kind.as_str())
+                .or_default()
+                .push(reference.id.clone());
         }
         let mut loaded = HashMap::new();
         for (morph, mut ids) in by_morph {
-            ids.sort_unstable();
+            ids.sort();
             ids.dedup();
             let batch = self
                 .batches
@@ -393,11 +405,9 @@ impl HostModels {
     }
 
     /// Loads the model `reference` names (trashed rows included), or `None` when the morph is
-    /// unknown, the key is not a bigint or the row is gone.
+    /// unknown, the key isn't one the model stores or the row is gone.
     pub async fn load(&self, reference: &ModelRef) -> Result<Option<Host>> {
-        let Some(id) = int_key(&reference.id) else {
-            return Ok(None);
-        };
+        let id = reference.id.clone();
         let loader = self
             .loaders
             .read()
@@ -411,7 +421,7 @@ impl HostModels {
     }
 
     /// Loads `morph:id` from columns.
-    pub async fn load_columns(&self, kind: Option<&str>, id: Option<i64>) -> Result<Option<Host>> {
+    pub async fn load_columns<K: Into<RefKey>>(&self, kind: Option<&str>, id: Option<K>) -> Result<Option<Host>> {
         match (kind, id) {
             (Some(kind), Some(id)) => self.load(&ModelRef::new(kind, id)).await,
             _ => Ok(None),
@@ -447,7 +457,7 @@ pub struct ContextReference {
     pub kind: Option<String>,
     /// The model's key, for a model context.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub id: Option<i64>,
+    pub id: Option<crate::ContextKey>,
 }
 
 /// What a send's context is given as (the PHP `Context|Model|string`).
@@ -540,7 +550,8 @@ pub(crate) async fn resolve_context(
             }
         }
         Context::Model { model, label } => {
-            let id = int_key(&model.id).ok_or(NotificationsError::InvalidContext)?;
+            // PHP `KeyTypes::assert($model, 'context')`.
+            let id = crate::sending::context_key_of(model)?;
             let label = match label {
                 Some(label) => label.clone(),
                 None => match models.load(model).await? {

@@ -6,20 +6,40 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("users", |table| {
+            #[cfg(user_keys = "bigint")]
             table.id();
+            #[cfg(user_keys = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(user_keys = "ulid")]
+            table.ulid("id").primary();
             table.string("name").nullable();
             table.string("email").nullable();
             table.string("locale").nullable();
             table.string("timezone").nullable();
+            #[cfg(context_keys = "bigint")]
             table.big_integer("team_id").nullable();
+            #[cfg(context_keys = "uuid")]
+            table.uuid("team_id").nullable();
+            #[cfg(context_keys = "ulid")]
+            table.ulid("team_id").nullable();
             table.string("role").nullable();
         })
         .await?;
     tx.schema()
         .create("tasks", |table| {
+            #[cfg(subject_keys = "bigint")]
             table.id();
+            #[cfg(subject_keys = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(subject_keys = "ulid")]
+            table.ulid("id").primary();
             table.string("title");
+            #[cfg(user_keys = "bigint")]
             table.big_integer("owner_id").nullable();
+            #[cfg(user_keys = "uuid")]
+            table.uuid("owner_id").nullable();
+            #[cfg(user_keys = "ulid")]
+            table.ulid("owner_id").nullable();
             table.date_time("due_at").nullable();
             table.string("starts_on").nullable();
             table.date_time("deleted_at").nullable();
@@ -27,7 +47,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
     tx.schema()
         .create("teams", |table| {
+            #[cfg(context_keys = "bigint")]
             table.id();
+            #[cfg(context_keys = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(context_keys = "ulid")]
+            table.ulid("id").primary();
             table.string("name");
         })
         .await

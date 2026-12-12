@@ -142,7 +142,7 @@ async fn a_past_offset_is_never_back_filled(app: Application) -> laravel::Result
 async fn a_due_reminder_fires_to_the_owner_and_escalates_unless_acknowledged(app: Application) -> laravel::Result<()> {
     app.travel_to(at("2026-03-28 06:00:00"));
     let ann = common::user("Ann").await?;
-    let boss = common::user_in("Boss", 1, "manager").await?;
+    let boss = common::user_in("Boss", common::team("Ops").await?.id, "manager").await?;
     let task = common::task("Write", Some(&ann), Some(at("2026-04-10 09:00:00"))).await?;
     let api = notifications().await?;
 
@@ -174,7 +174,7 @@ async fn a_due_reminder_fires_to_the_owner_and_escalates_unless_acknowledged(app
 async fn an_acknowledged_reminder_does_not_escalate(app: Application) -> laravel::Result<()> {
     app.travel_to(at("2026-03-28 06:00:00"));
     let ann = common::user("Ann").await?;
-    let boss = common::user_in("Boss", 1, "manager").await?;
+    let boss = common::user_in("Boss", common::team("Ops").await?.id, "manager").await?;
     let task = common::task("Write", Some(&ann), Some(at("2026-04-10 09:00:00"))).await?;
     let api = notifications().await?;
     app.travel_to(at("2026-04-10 10:00:00"));
@@ -392,7 +392,7 @@ async fn a_repeating_rule_escalates_after_n_reminders_and_stops_on_its_condition
 ) -> laravel::Result<()> {
     app.travel_to(at("2026-03-28 06:00:00"));
     let ann = common::user("Ann").await?;
-    let boss = common::user_in("Boss", 1, "manager").await?;
+    let boss = common::user_in("Boss", common::team("Ops").await?.id, "manager").await?;
     let mut task = common::task("Write", Some(&ann), Some(at("2026-04-01 06:00:00"))).await?;
     assert_eq!(
         pending(&task, "tasks.chase").await?.len(),
@@ -538,7 +538,7 @@ async fn stale_rows_are_cancelled_at_fire_time_with_their_reason(app: Applicatio
                 level: level,
             })
             .await?;
-            Ok::<i64, laravel::Error>(row.id)
+            Ok::<notifications_for_rust_laravel::NotificationId, laravel::Error>(row.id)
         }
     };
     let unknown_type = row(ReminderKind::Reminder, "gone.type", Some("x"), 0).await?;

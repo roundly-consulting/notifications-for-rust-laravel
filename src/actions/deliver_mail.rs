@@ -20,7 +20,7 @@ impl DeliverMail {
     /// # Errors
     ///
     /// Fails with the package error for invalid input, or a framework error.
-    pub async fn execute(&self, delivery: i64) -> Result<()> {
+    pub async fn execute(&self, delivery: crate::NotificationId) -> Result<()> {
         crate::delivery::deliver(delivery, &TypeRegistry::current().await, &HostModels::current().await).await
     }
 }

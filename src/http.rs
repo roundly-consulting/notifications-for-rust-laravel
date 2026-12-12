@@ -28,7 +28,7 @@ use crate::config::NotificationsConfig;
 use crate::enums::{DigestFrequency, UnsubscribeOutcome};
 use crate::error::NotificationsError;
 use crate::handles::{InboxHandle, PreferencesHandle};
-use crate::host::{Host, NotificationModel, host, int_key};
+use crate::host::{Host, NotificationModel, host};
 use crate::inbox::InboxStatus;
 use crate::mail::{escape, in_locale, line};
 use crate::preferences::{DigestPreferenceData, PreferencesUpdate};
@@ -110,9 +110,10 @@ fn user_of<U: ApiUser>(user: &Authenticated<U>) -> (Host, ModelRef) {
     (viewer, reference)
 }
 
-/// `{item}` as a bigint key; anything else is a missing item (PHP's 404 for `"05"`).
-fn item_id(raw: &str) -> Result<i64, NotificationsError> {
-    int_key(&raw.to_owned().into()).ok_or(NotificationsError::InboxItemNotFound)
+/// `{item}` as a key of this build's type, in its canonical spelling; anything else is a missing
+/// item (PHP's 404 for `"05"`, or a UUID route segment in a bigint build).
+fn item_id(raw: &str) -> Result<crate::NotificationId, NotificationsError> {
+    crate::key_types::notification_id(raw).ok_or(NotificationsError::InboxItemNotFound)
 }
 
 fn query_pairs(request: &Request) -> BTreeMap<String, String> {
@@ -173,7 +174,11 @@ fn string_field(value: Option<&Value>, field: &str, max: usize, errors: &mut Vec
     }
 }
 
-async fn item_response(inbox: &InboxHandle, viewer: &Host, item: i64) -> Result<Response, NotificationsError> {
+async fn item_response(
+    inbox: &InboxHandle,
+    viewer: &Host,
+    item: crate::NotificationId,
+) -> Result<Response, NotificationsError> {
     let found = inbox.find(item).await?;
     Ok(ok(
         &json!({"data": crate::resources::inbox_item(&found, Some(viewer)).await?}),

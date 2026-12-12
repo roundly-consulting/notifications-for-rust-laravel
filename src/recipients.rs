@@ -11,7 +11,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::{Map, Value, json};
 
 use crate::error::{NotificationsError, Result};
-use crate::host::{Host, HostModels, identity, int_key};
+use crate::host::{Host, HostModels, identity};
 
 /// Resolves recipients from a subject and stored arguments (PHP `RecipientResolver`), registered
 /// under a name with `NotificationsServiceProvider::resolver(name, resolver)`.
@@ -364,8 +364,10 @@ pub(crate) async fn normalise(
     let mut seen = HashSet::new();
     let mut recipients = Vec::new();
     for reference in references {
-        let Some(loaded) = int_key(&reference.id)
-            .and_then(|id| loaded_by_identity.get(&identity(&ModelRef::new(reference.kind.clone(), id))))
+        // A recipient keyed unlike `key_type` fails the send, as PHP's `KeyTypes::assert` does.
+        let id = crate::sending::key_of(&reference, "recipient")?;
+        let Some(loaded) = loaded_by_identity
+            .get(&identity(&ModelRef::new(reference.kind.clone(), id)))
             .cloned()
         else {
             continue;

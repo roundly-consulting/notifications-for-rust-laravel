@@ -1,7 +1,7 @@
 //! Syncs the reminders of every subject of a type; the count of subjects.
 
 use crate::error::Result;
-use crate::host::{HostModels, PAGE, int_key};
+use crate::host::{HostModels, PAGE};
 use crate::types::TypeRegistry;
 
 /// Syncs the reminders of every subject of a type; the count of subjects.
@@ -33,10 +33,10 @@ impl BackfillReminders {
         loop {
             let page = models.page(morph, after, PAGE).await?;
             let Some(last) = page.last() else { break };
-            after = int_key(&last.reference().id);
+            after = Some(last.reference().id);
             let full = u64::try_from(page.len()).unwrap_or(u64::MAX) >= PAGE;
             count += crate::remind::backfill(kind, page).await?;
-            if !full || after.is_none() {
+            if !full {
                 break;
             }
         }

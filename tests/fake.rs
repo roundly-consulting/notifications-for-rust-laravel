@@ -59,11 +59,11 @@ async fn inbox_writes_are_recorded(app: Application) -> laravel::Result<()> {
     let inbox = ann.inbox();
     fake.assert_nothing_marked_read();
     fake.assert_nothing_archived();
-    inbox.mark_read(1).await?;
-    inbox.mark_unread(1).await?;
-    inbox.archive(2).await?;
-    inbox.unarchive(2).await?;
-    inbox.delete(3).await?;
+    inbox.mark_read(common::item(1)).await?;
+    inbox.mark_unread(common::item(1)).await?;
+    inbox.archive(common::item(2)).await?;
+    inbox.unarchive(common::item(2)).await?;
+    inbox.delete(common::item(3)).await?;
     inbox.mark_all_read().await?;
     fake.assert_marked_read(Some(&r(&ann)));
     fake.assert_marked_unread(Some(&r(&ann)));

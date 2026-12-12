@@ -40,6 +40,7 @@ pub mod host;
 pub mod http;
 mod inbox;
 pub mod jobs;
+mod key_types;
 pub mod keys;
 mod listeners;
 pub mod mail;
@@ -67,6 +68,10 @@ pub use fake::{NotificationsFake, RecordedOperation};
 pub use handles::{ForSubject, InboxHandle, PreferencesHandle, about, inbox, preferences, unsubscribe_url};
 pub use host::{Context, Host, NotificationModel};
 pub use inbox::{ContextCount, InboxCounts, InboxCursorPage, InboxFilter, InboxStatus};
+pub use key_types::{
+    ContextKey, HostKey, HostModelKey, NotificationId, SubjectKey, context_key_type, host_key_type, primary_key_type,
+    subject_key_type,
+};
 pub use manager::NotificationsManager;
 /// `#[async_trait]`, for implementing [`types::NotificationType`] and the resolver traits.
 pub use package_toolkit_for_rust_laravel::async_trait;

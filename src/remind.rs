@@ -16,7 +16,8 @@ use crate::data::SendNotification;
 use crate::enums::{CancelReason, ReminderKind, ReminderStatus};
 use crate::error::{NotificationsError, Result};
 use crate::events::{EscalationFired, ReminderCancelled, ReminderFired, ReminderRescheduled, ReminderScheduled};
-use crate::host::{Host, HostModels, identity, int_key};
+use crate::host::{Host, HostModels, identity};
+use crate::key_types::{subject_key, user_key};
 use crate::models::NotificationReminder;
 use crate::recipients::{Recipients, normalise};
 use crate::reminders::{Direction, EscalationRule, ReminderRule};
@@ -45,14 +46,14 @@ where
 pub(crate) fn for_subject(subject: &ModelRef, kind: Option<&str>) -> Query {
     let mut query = NotificationReminder::query()
         .filter(NotificationReminder::subject_type.eq(subject.kind.clone()))
-        .filter(NotificationReminder::subject_id.eq(int_key(&subject.id).unwrap_or(0)));
+        .filter(NotificationReminder::subject_id.eq(subject_key(&subject.id).unwrap_or_default()));
     if let Some(kind) = kind {
         query = query.filter(NotificationReminder::notification_type.eq(kind.to_owned()));
     }
     query
 }
 
-async fn reload(id: i64) -> Result<Option<NotificationReminder>> {
+async fn reload(id: crate::NotificationId) -> Result<Option<NotificationReminder>> {
     Ok(NotificationReminder::query().find(id).await?)
 }
 
@@ -171,7 +172,7 @@ async fn insert_row(values: NewRow) -> Result<Option<NotificationReminder>> {
             notification_type: values.notification_type,
             rule: values.rule,
             subject_type: values.subject.kind.clone(),
-            subject_id: int_key(&values.subject.id).unwrap_or(0),
+            subject_id: subject_key(&values.subject.id).unwrap_or_default(),
             anchor: values.anchor,
             offset: values.offset,
             anchor_value: values.anchor_value,
@@ -184,7 +185,7 @@ async fn insert_row(values: NewRow) -> Result<Option<NotificationReminder>> {
             active_key: values.active_key,
             attempts: 0_i64,
             recipient_type: values.recipient.as_ref().map(|recipient| recipient.kind.clone()),
-            recipient_id: values.recipient.as_ref().and_then(|recipient| int_key(&recipient.id)),
+            recipient_id: values.recipient.as_ref().and_then(|recipient| user_key(&recipient.id)),
             snoozed_until: values.snoozed_until,
         })
         .await
@@ -207,7 +208,7 @@ struct NewRow {
     anchor_value: Option<Timestamp>,
     due_at: Timestamp,
     level: i64,
-    parent_id: Option<i64>,
+    parent_id: Option<crate::NotificationId>,
     recipients: Option<Value>,
     data: Option<Value>,
     active_key: Option<String>,
@@ -419,7 +420,7 @@ async fn arm_level(
 }
 
 /// Claims a due pending row (compare-and-set).
-async fn claim(id: i64) -> Result<bool> {
+async fn claim(id: crate::NotificationId) -> Result<bool> {
     let now = crate::now();
     Ok(NotificationReminder::query()
         .filter(NotificationReminder::id.eq(id))
@@ -453,7 +454,11 @@ async fn subject_present(
 }
 
 /// Fires one reminder (PHP `FireReminderAction`); whether it sent.
-pub(crate) async fn fire_reminder(id: i64, types: &TypeRegistry, models: &HostModels) -> Result<bool> {
+pub(crate) async fn fire_reminder(
+    id: crate::NotificationId,
+    types: &TypeRegistry,
+    models: &HostModels,
+) -> Result<bool> {
     if !claim(id).await? {
         return Ok(false);
     }
@@ -675,7 +680,11 @@ async fn fire_repeating(
 }
 
 /// Fires one escalation level (PHP `FireEscalationAction`); whether it sent.
-pub(crate) async fn fire_escalation(id: i64, types: &TypeRegistry, models: &HostModels) -> Result<bool> {
+pub(crate) async fn fire_escalation(
+    id: crate::NotificationId,
+    types: &TypeRegistry,
+    models: &HostModels,
+) -> Result<bool> {
     if !claim(id).await? {
         return Ok(false);
     }
@@ -1583,7 +1592,7 @@ pub(crate) async fn acknowledge(subject: &ModelRef, kind: Option<&str>, by: Opti
 }
 
 /// Reading items acknowledges reminders whose rule says so (PHP `ReadAcknowledgements`).
-pub(crate) async fn acknowledge_read(reminder_ids: &[i64], reader: &Host) -> Result<()> {
+pub(crate) async fn acknowledge_read(reminder_ids: &[crate::NotificationId], reader: &Host) -> Result<()> {
     let types = TypeRegistry::current().await;
     let models = HostModels::current().await;
     for id in reminder_ids {

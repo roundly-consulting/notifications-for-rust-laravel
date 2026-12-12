@@ -1,6 +1,17 @@
 //! The PHP twin's contract fixtures: the schema, the keys, the time math, the mail lines (en, sk),
 //! the wire resources and stored values, and a PHP-issued unsubscribe token.
 
+// The PHP fixtures are bigint-keyed: the database checks run in the default build only.
+#![cfg_attr(
+    not(all(
+        user_keys = "bigint",
+        subject_keys = "bigint",
+        context_keys = "bigint",
+        primary_ids = "bigint"
+    )),
+    allow(unused_imports, dead_code)
+)]
+
 mod common;
 
 use laravel::db;
@@ -46,6 +57,12 @@ fn format(value: laravel::time::Timestamp) -> String {
     time::format_utc(value)
 }
 
+#[cfg(all(
+    user_keys = "bigint",
+    subject_keys = "bigint",
+    context_keys = "bigint",
+    primary_ids = "bigint"
+))]
 #[laravel::test(app = common::create)]
 async fn the_schema_matches_the_php_twin(app: Application) -> laravel::Result<()> {
     let _ = &app;
@@ -268,6 +285,12 @@ fn lines(content: &notifications_for_rust_laravel::types::MailContent) -> Value 
     })
 }
 
+#[cfg(all(
+    user_keys = "bigint",
+    subject_keys = "bigint",
+    context_keys = "bigint",
+    primary_ids = "bigint"
+))]
 #[laravel::test(app = create_mail)]
 async fn the_mail_lines_match_the_php_twin(app: Application) -> laravel::Result<()> {
     let _ = &app;
@@ -317,6 +340,12 @@ async fn the_mail_lines_match_the_php_twin(app: Application) -> laravel::Result<
     assert_golden("mail.json", &Value::Object(out))
 }
 
+#[cfg(all(
+    user_keys = "bigint",
+    subject_keys = "bigint",
+    context_keys = "bigint",
+    primary_ids = "bigint"
+))]
 #[laravel::test(app = common::create)]
 async fn the_wire_formats_match_the_php_twin(app: Application) -> laravel::Result<()> {
     app.travel_to(at("2026-03-28 06:00:00"));
@@ -412,6 +441,12 @@ fn create_unsubscribe() -> Application {
 
 // `#[laravel::test]` runs async functions only; this one needs the app but awaits nothing.
 #[allow(clippy::unused_async)]
+#[cfg(all(
+    user_keys = "bigint",
+    subject_keys = "bigint",
+    context_keys = "bigint",
+    primary_ids = "bigint"
+))]
 #[laravel::test(app = create_unsubscribe)]
 async fn a_php_issued_unsubscribe_token_reads_back(app: Application) -> laravel::Result<()> {
     let fixture = golden("unsubscribe.json");

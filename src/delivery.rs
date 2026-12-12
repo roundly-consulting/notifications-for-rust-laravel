@@ -71,7 +71,7 @@ pub struct MailAttempt {
     /// The context key.
     pub context_key: Option<String>,
     /// The delivery.
-    pub delivery_id: i64,
+    pub delivery_id: crate::NotificationId,
 }
 
 /// The mail rate limit (PHP `ThrottlesMail`). Bind your own as `Arc<dyn ThrottlesMail>`.
@@ -211,12 +211,12 @@ pub(crate) async fn suppressed(address: &str) -> Result<Vec<String>> {
     })
 }
 
-async fn reload(id: i64) -> Result<Option<NotificationDelivery>> {
+async fn reload(id: crate::NotificationId) -> Result<Option<NotificationDelivery>> {
     Ok(NotificationDelivery::query().find(id).await?)
 }
 
 /// Moves the delivery to sending when it is due and unclaimed by another worker.
-pub(crate) async fn claim(id: i64) -> Result<bool> {
+pub(crate) async fn claim(id: crate::NotificationId) -> Result<bool> {
     let now = crate::now();
     let changed = NotificationDelivery::query()
         .filter(NotificationDelivery::id.eq(id))
@@ -231,7 +231,7 @@ pub(crate) async fn claim(id: i64) -> Result<bool> {
 }
 
 async fn transition(
-    id: i64,
+    id: crate::NotificationId,
     from: DeliveryStatus,
     apply: impl FnOnce(
         laravel::db::Builder<NotificationDelivery>,
@@ -329,7 +329,7 @@ async fn retry(delivery: &NotificationDelivery, at: Timestamp) -> Result<()> {
 }
 
 /// Stamps `claimed_at` on deliveries handed to a job, so the sweep doesn't dispatch them twice.
-pub(crate) async fn dispatched(ids: &[i64]) -> Result<()> {
+pub(crate) async fn dispatched(ids: &[crate::NotificationId]) -> Result<()> {
     let now = crate::now();
     for chunk in ids.chunks(500) {
         NotificationDelivery::query()
@@ -344,7 +344,7 @@ pub(crate) async fn dispatched(ids: &[i64]) -> Result<()> {
 
 /// Sends one typed delivery (PHP `DeliverMailAction`).
 #[allow(clippy::too_many_lines)] // The PHP twin's decision table, in its order.
-pub(crate) async fn deliver(id: i64, types: &TypeRegistry, models: &HostModels) -> Result<()> {
+pub(crate) async fn deliver(id: crate::NotificationId, types: &TypeRegistry, models: &HostModels) -> Result<()> {
     if !claim(id).await? {
         return Ok(());
     }
@@ -568,7 +568,7 @@ pub(crate) async fn dispatch_due() -> Result<u64> {
     let config = NotificationsConfig::current();
     let now = crate::now();
     let lease = time::sub(now, &config.mail_lease);
-    let ids: Vec<i64> = NotificationDelivery::query()
+    let ids: Vec<crate::NotificationId> = NotificationDelivery::query()
         .filter(NotificationDelivery::status.is_in([DeliveryStatus::Pending, DeliveryStatus::Held]))
         .filter(NotificationDelivery::send_after.le(now))
         .filter(db::any([

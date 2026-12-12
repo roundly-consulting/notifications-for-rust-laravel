@@ -8,6 +8,12 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 
 ### Added
 
+- UUID and ULID keys, the PHP twin's four key-type settings as features: `uuid-keys` / `ulid-keys`
+  (users; forwarded to `options-for-rust-laravel`), `{bigint,uuid,ulid}-subject-keys`,
+  `{bigint,uuid,ulid}-context-keys` and `uuid-ids` / `ulid-ids` (the package tables). Each
+  `NOTIFICATIONS_*KEY_TYPE` must name the built type; a host model keyed unlike its setting fails
+  the send with `InvalidConfiguration`. `HostKey`, `SubjectKey`, `ContextKey`, `NotificationId` and
+  `HostModelKey` are public.
 - `NotificationsServiceProvider::policy::<User, Task, _, _>(TaskPolicy::view)`: the default access
   check asks a subject's `#[policy]` ability (PHP's `notifications.access.ability`); the doctor warns
   about a subject without one.

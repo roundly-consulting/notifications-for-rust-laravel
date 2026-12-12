@@ -297,7 +297,7 @@ async fn closure_recipients_resolve_at_send_time_and_never_store(app: Applicatio
 
 #[laravel::model::model(table = "users", morph = "User")]
 struct Formal {
-    id: i64,
+    id: notifications_for_rust_laravel::HostKey,
     name: Option<String>,
 }
 

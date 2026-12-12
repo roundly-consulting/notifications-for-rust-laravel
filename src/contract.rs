@@ -27,22 +27,22 @@ pub trait NotificationsApi: Send + Sync + 'static {
     async fn inbox_message(&self, recipient: &ModelRef, message: InboxMessage) -> Result<Option<InboxItem>>;
 
     /// Marks one item read.
-    async fn mark_read(&self, recipient: &ModelRef, item: i64) -> Result<()>;
+    async fn mark_read(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()>;
 
     /// Marks one item unread.
-    async fn mark_unread(&self, recipient: &ModelRef, item: i64) -> Result<()>;
+    async fn mark_unread(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()>;
 
     /// Marks every matching item read; the count.
     async fn mark_all_read(&self, recipient: &ModelRef, filter: &InboxFilter) -> Result<u64>;
 
     /// Archives one item.
-    async fn archive(&self, recipient: &ModelRef, item: i64) -> Result<()>;
+    async fn archive(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()>;
 
     /// Unarchives one item.
-    async fn unarchive(&self, recipient: &ModelRef, item: i64) -> Result<()>;
+    async fn unarchive(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()>;
 
     /// Deletes one item.
-    async fn delete(&self, recipient: &ModelRef, item: i64) -> Result<()>;
+    async fn delete(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()>;
 
     /// Removes a subject's notifications (for one recipient); the count.
     async fn revoke(&self, subject: &ModelRef, recipient: Option<&ModelRef>) -> Result<u64>;

@@ -5,17 +5,32 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("notification_reminders", |table| {
+            #[cfg(primary_ids = "bigint")]
             table.id();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("id").primary();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("id").primary();
             table.string("kind").length(16);
             table.string("type").length(100);
             table.string("rule").length(100).nullable();
+            #[cfg(subject_keys = "bigint")]
             table.morphs("subject");
+            #[cfg(subject_keys = "uuid")]
+            table.uuid_morphs("subject");
+            #[cfg(subject_keys = "ulid")]
+            table.ulid_morphs("subject");
             table.string("anchor").length(64).nullable();
             table.string("offset").length(32).nullable();
             table.date_time("anchor_value").nullable();
             table.date_time("due_at");
             table.small_integer("level").unsigned().default("0");
+            #[cfg(primary_ids = "bigint")]
             table.foreign_id("parent_id").nullable();
+            #[cfg(primary_ids = "uuid")]
+            table.uuid("parent_id").nullable();
+            #[cfg(primary_ids = "ulid")]
+            table.ulid("parent_id").nullable();
             table.json("recipients").nullable();
             table.json("data").nullable();
             table.string("status").length(16);
@@ -24,7 +39,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.date_time("claimed_at").nullable();
             table.date_time("fired_at").nullable();
             table.date_time("acknowledged_at").nullable();
+            #[cfg(user_keys = "bigint")]
             table.nullable_morphs("acknowledger");
+            #[cfg(user_keys = "uuid")]
+            table.nullable_uuid_morphs("acknowledger");
+            #[cfg(user_keys = "ulid")]
+            table.nullable_ulid_morphs("acknowledger");
             table.string("cancel_reason").length(32).nullable();
             table.integer("attempts").unsigned().default("0");
             table.date_time("created_at").nullable();

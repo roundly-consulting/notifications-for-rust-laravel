@@ -24,7 +24,7 @@ async fn the_defaults_boot() {
 async fn an_invalid_setting_stops_the_boot() {
     for (key, value) in [
         ("NOTIFICATIONS_INBOX_ON_SUBJECT_DELETED", "explode"),
-        ("NOTIFICATIONS_KEY_TYPE", "uuid"),
+        ("NOTIFICATIONS_KEY_TYPE", "uiid"),
         ("NOTIFICATIONS_QUIET_HOURS_DEFAULT", "late"),
         ("NOTIFICATIONS_DIGEST_TIME", "8am"),
         ("NOTIFICATIONS_DIGEST_WEEKLY_DAY", "someday"),
@@ -79,5 +79,14 @@ async fn a_bad_type_stops_the_boot() {
 fn the_config_reads_its_defaults_outside_an_application() {
     let config = NotificationsConfig::current();
     assert_eq!(config.routes_prefix, "notifications");
-    assert!(config.validate().is_ok());
+    // The defaults name bigint keys: a string-key build needs its key types set.
+    let bigint = [
+        notifications_for_rust_laravel::host_key_type(),
+        notifications_for_rust_laravel::subject_key_type(),
+        notifications_for_rust_laravel::context_key_type(),
+        notifications_for_rust_laravel::primary_key_type(),
+    ]
+    .iter()
+    .all(|built| *built == "bigint");
+    assert_eq!(config.validate().is_ok(), bigint);
 }

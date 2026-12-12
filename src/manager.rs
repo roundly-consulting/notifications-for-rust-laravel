@@ -36,7 +36,7 @@ impl NotificationsManager {
     /// # Errors
     ///
     /// Fails on a database or mail error.
-    pub async fn send_digest(&self, run: i64) -> Result<()> {
+    pub async fn send_digest(&self, run: crate::NotificationId) -> Result<()> {
         actions::SendDigest::new().execute(run).await
     }
 
@@ -54,7 +54,7 @@ impl NotificationsManager {
     /// # Errors
     ///
     /// Fails on a database error.
-    pub async fn deliver_mail(&self, delivery: i64) -> Result<()> {
+    pub async fn deliver_mail(&self, delivery: crate::NotificationId) -> Result<()> {
         actions::DeliverMail::new().execute(delivery).await
     }
 
@@ -78,14 +78,14 @@ impl NotificationsApi for NotificationsManager {
         Box::pin(actions::RecordInboxMessage::new().execute(recipient, message)).await
     }
 
-    async fn mark_read(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn mark_read(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         actions::MarkInboxItemRead::new()
             .execute(recipient, item)
             .await
             .map(|_| ())
     }
 
-    async fn mark_unread(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn mark_unread(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         actions::MarkInboxItemUnread::new()
             .execute(recipient, item)
             .await
@@ -96,21 +96,21 @@ impl NotificationsApi for NotificationsManager {
         actions::MarkAllInboxItemsRead::new().execute(recipient, filter).await
     }
 
-    async fn archive(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn archive(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         actions::ArchiveInboxItem::new()
             .execute(recipient, item)
             .await
             .map(|_| ())
     }
 
-    async fn unarchive(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn unarchive(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         actions::UnarchiveInboxItem::new()
             .execute(recipient, item)
             .await
             .map(|_| ())
     }
 
-    async fn delete(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    async fn delete(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         actions::DeleteInboxItem::new().execute(recipient, item).await
     }
 

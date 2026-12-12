@@ -19,7 +19,7 @@ impl DeleteInboxItem {
     /// # Errors
     ///
     /// Fails with the package error for invalid input, or a framework error.
-    pub async fn execute(&self, recipient: &ModelRef, item: i64) -> Result<()> {
+    pub async fn execute(&self, recipient: &ModelRef, item: crate::NotificationId) -> Result<()> {
         crate::inbox::delete(recipient, item).await
     }
 }

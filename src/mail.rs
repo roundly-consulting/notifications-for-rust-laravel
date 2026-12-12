@@ -13,7 +13,7 @@ use crate::NAMESPACE;
 use crate::config::{NotificationsConfig, framework};
 use crate::enums::{Channel, DigestFrequency};
 use crate::error::{NotificationsError, Result};
-use crate::host::{Host, int_key};
+use crate::host::Host;
 use crate::types::{MailContent, NotificationPayload, NotificationType, app_name};
 
 /// Digest lines grouped by context heading, then category: `(heading, [(category, [(line, url)])])`.
@@ -383,9 +383,12 @@ pub fn read_token(token: &str) -> Result<UnsubscribeClaim> {
     if payload.get("v").and_then(Value::as_i64) != Some(TOKEN_VERSION) {
         return Err(invalid());
     }
+    // The recipient's key, as the token carried it (a number, or a canonical string).
     let id = match payload.get("i") {
-        Some(Value::Number(number)) => number.as_i64().ok_or_else(invalid)?,
-        Some(Value::String(id)) => int_key(&id.clone().into()).ok_or_else(invalid)?,
+        Some(Value::Number(number)) => {
+            crate::key_types::user_key(&number.as_i64().ok_or_else(invalid)?.into()).ok_or_else(invalid)?
+        }
+        Some(Value::String(id)) => crate::key_types::user_key(&id.clone().into()).ok_or_else(invalid)?,
         _ => return Err(invalid()),
     };
     match payload.get("e") {

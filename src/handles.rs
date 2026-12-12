@@ -176,7 +176,7 @@ impl InboxHandle {
     /// # Errors
     ///
     /// Fails when the item is not the recipient's (or no longer visible).
-    pub async fn find(&self, item: i64) -> Result<InboxItem> {
+    pub async fn find(&self, item: crate::NotificationId) -> Result<InboxItem> {
         inbox::find_visible(&require(&self.recipient).await?, item).await
     }
 
@@ -203,7 +203,7 @@ impl InboxHandle {
     /// # Errors
     ///
     /// Fails when the item is not the recipient's.
-    pub async fn mark_read(&self, item: i64) -> Result<&Self> {
+    pub async fn mark_read(&self, item: crate::NotificationId) -> Result<&Self> {
         api().await?.mark_read(&self.recipient, item).await?;
         Ok(self)
     }
@@ -213,7 +213,7 @@ impl InboxHandle {
     /// # Errors
     ///
     /// Fails when the item is not the recipient's.
-    pub async fn mark_unread(&self, item: i64) -> Result<&Self> {
+    pub async fn mark_unread(&self, item: crate::NotificationId) -> Result<&Self> {
         api().await?.mark_unread(&self.recipient, item).await?;
         Ok(self)
     }
@@ -232,7 +232,7 @@ impl InboxHandle {
     /// # Errors
     ///
     /// Fails when the item is not the recipient's.
-    pub async fn archive(&self, item: i64) -> Result<&Self> {
+    pub async fn archive(&self, item: crate::NotificationId) -> Result<&Self> {
         api().await?.archive(&self.recipient, item).await?;
         Ok(self)
     }
@@ -242,7 +242,7 @@ impl InboxHandle {
     /// # Errors
     ///
     /// Fails when the item is not the recipient's.
-    pub async fn unarchive(&self, item: i64) -> Result<&Self> {
+    pub async fn unarchive(&self, item: crate::NotificationId) -> Result<&Self> {
         api().await?.unarchive(&self.recipient, item).await?;
         Ok(self)
     }
@@ -252,7 +252,7 @@ impl InboxHandle {
     /// # Errors
     ///
     /// Fails when the item is not the recipient's.
-    pub async fn delete(&self, item: i64) -> Result<&Self> {
+    pub async fn delete(&self, item: crate::NotificationId) -> Result<&Self> {
         api().await?.delete(&self.recipient, item).await?;
         Ok(self)
     }

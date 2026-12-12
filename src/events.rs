@@ -47,7 +47,7 @@ pub struct InboxItemsRead {
     /// Whose.
     pub recipient: ModelRef,
     /// Which.
-    pub ids: Vec<i64>,
+    pub ids: Vec<crate::NotificationId>,
 }
 
 /// An inbox item was unarchived.
