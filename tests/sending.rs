@@ -158,9 +158,12 @@ async fn merged_resolvers_notify_each_user_once(app: Application) -> laravel::Re
         .await?
         .send(SendNotification::new("tasks.due", to).about(r(&task)))
         .await?;
+    // Order-free: integer, UUID and ULID keys sort differently as text.
     let mut reached = result.recipients();
     reached.sort_by_key(|reference| reference.id.to_string());
-    assert_eq!(reached, vec![r(&ann), r(&bob)]);
+    let mut expected = vec![r(&ann), r(&bob)];
+    expected.sort_by_key(|reference| reference.id.to_string());
+    assert_eq!(reached, expected);
 
     let result = notifications()
         .await?
