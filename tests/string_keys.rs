@@ -122,6 +122,9 @@ async fn a_key_of_another_type_or_spelling_is_refused(app: Application) -> larav
 async fn the_key_type_settings_must_name_the_built_types() {
     let error = boot_error(&[("NOTIFICATIONS_KEY_TYPE", "bigint")]).await;
     assert!(error.contains("NOTIFICATIONS_KEY_TYPE"), "{error}");
+    // No `bigint-keys` feature exists: the hint names the features to turn off.
+    assert!(!error.contains("`bigint-keys`"), "{error}");
+    assert!(error.contains("`uuid-keys` / `ulid-keys` feature off"), "{error}");
     let error = boot_error(&[("NOTIFICATIONS_KEY_TYPE", "uiid")]).await;
     assert!(error.contains("NOTIFICATIONS_KEY_TYPE"), "{error}");
     // Any case and surrounding blanks name the same type (PHP `KeyType::fromConfig`).

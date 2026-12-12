@@ -485,8 +485,14 @@ fn key_type(
         }
     };
     if named != built {
+        // `keys` and `ids` have no bigint feature: bigint is the build without theirs.
+        let feature = if named == "bigint" && matches!(axis, "keys" | "ids") {
+            format!("turn the `uuid-{axis}` / `ulid-{axis}` feature off")
+        } else {
+            format!("enable the `{named}-{axis}` feature")
+        };
         return Err(format!(
-            "[{name}] is \"{named}\", but this build stores {built} keys: enable the `{named}-{axis}` feature (or set [{name}] to \"{built}\")."
+            "[{name}] is \"{named}\", but this build stores {built} keys: {feature} (or set [{name}] to \"{built}\")."
         ));
     }
     Ok(named)
