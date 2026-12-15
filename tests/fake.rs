@@ -6,7 +6,8 @@ mod common;
 use std::sync::Arc;
 
 use laravel::testing::prelude::*;
-use notifications_for_rust_laravel::enums::{DigestFrequency, NotificationOperation};
+use notifications_for_rust_laravel::enums::{DigestFrequency, NotificationOperation, ReminderStatus};
+use notifications_for_rust_laravel::models::NotificationReminder;
 use notifications_for_rust_laravel::preferences::PreferencesUpdate;
 use notifications_for_rust_laravel::{
     Channel, NotificationSubject, NotificationsApi, NotificationsError, NotificationsFake, ReceivesNotifications,
@@ -85,7 +86,77 @@ async fn inbox_writes_are_recorded(app: Application) -> laravel::Result<()> {
     fake.assert_inbox_message(&r(&ann), Some("team.joined"));
     let subject = r(&task);
     task.delete().await?;
+    // The default `keep` forgets nothing, like PHP's fake; the reminders are cancelled.
+    fake.assert_not_recorded(NotificationOperation::SubjectDeleted, |_| true);
+    fake.assert_reminders_cancelled(&subject, None);
+    Ok(())
+}
+
+#[laravel::test(app = create_deleting)]
+async fn a_deleted_subject_is_forgotten_when_the_mode_says_so(app: Application) -> laravel::Result<()> {
+    let fake = faked(&app);
+    let task = common::task("T", None, None).await?;
+    let subject = r(&task);
+    task.delete().await?;
+    fake.assert_reminders_cancelled(&subject, None);
     fake.assert_subject_forgotten(&subject);
+    Ok(())
+}
+
+fn create_deleting() -> Application {
+    common::create_with(&[("NOTIFICATIONS_INBOX_ON_SUBJECT_DELETED", "delete")])
+}
+
+#[laravel::test(app = common::create)]
+async fn with_reminders_a_deleted_subject_cancels_its_reminders(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 06:00:00"));
+    let fake = faked(&app);
+    fake.with_reminders(true);
+    let ann = common::user("Ann").await?;
+    let task = common::task("T", Some(&ann), Some(at("2026-04-10 09:00:00"))).await?;
+    let pending = || async {
+        NotificationReminder::query()
+            .filter(NotificationReminder::status.eq(ReminderStatus::Pending))
+            .count()
+            .await
+    };
+    assert_eq!(pending().await?, 1);
+    task.delete().await?;
+    assert_eq!(pending().await?, 0, "the deleted subject's reminders are cancelled");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_fake_records_the_normalised_recipients(app: Application) -> laravel::Result<()> {
+    let fake = faked(&app);
+    let ann = common::user("Ann").await?;
+    let bob = common::user("Bob").await?;
+    notifications()
+        .await?
+        .send(
+            SendNotification::new("golden.task_assigned", vec![r(&ann), r(&bob), r(&ann)])
+                .with("task", "1")
+                .by(r(&bob)),
+        )
+        .await?;
+    fake.assert_not_sent("golden.task_assigned", Some(&r(&bob)), None);
+    let sends = fake.recorded(Some(NotificationOperation::Send));
+    assert_eq!(sends[0].recipients, vec![r(&ann)]);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_fake_resolves_recipients_from_a_trashed_subject(app: Application) -> laravel::Result<()> {
+    let fake = faked(&app);
+    let ann = common::user("Ann").await?;
+    let mut task = common::task("T", Some(&ann), None).await?;
+    let now = laravel::now().timestamp();
+    laravel::model::update!(task { deleted_at: Some(now) }).await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("tasks.due", Recipients::owner(None)).about(r(&task)))
+        .await?;
+    fake.assert_sent("tasks.due", Some(&r(&ann)), Some(&r(&task)), Some(1));
     Ok(())
 }
 

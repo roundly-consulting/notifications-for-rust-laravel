@@ -57,3 +57,7 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 - Huge configured windows no longer overflow.
 - A send about a trashed subject the type does not allow resolves its recipients from the loaded
   subject (like PHP) and skips them as `no_access`, instead of failing with `NoOwnerSubject`.
+- The fake records the normalised recipient list (the actor dropped unless the type notifies it,
+  duplicates and missing models gone), like PHP.
+- The fake's `subject_deleted` cancels the reminders through the fake (so `with_reminders(true)`
+  runs it) and records `SubjectDeleted` only when the mode is not `keep`.

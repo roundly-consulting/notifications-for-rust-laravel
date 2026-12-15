@@ -881,11 +881,20 @@ impl NotificationsApi for NotificationsFake {
         let types = TypeRegistry::current().await;
         let models = HostModels::current().await;
         let prepared = crate::sending::prepare(&input, &types, &models, &config).await?;
-        let recipients = input
+        // What PHP's fake records: the resolved list, normalised like the real send (the actor
+        // dropped unless the type notifies it, duplicates and unknown or missing models gone).
+        let recipients = match input
             .recipients
             .resolve(prepared.loaded_subject.as_ref(), &models)
             .await
-            .unwrap_or_default();
+        {
+            Ok(references) => {
+                crate::recipients::normalise(references, input.actor.as_ref(), prepared.kind.notify_actor(), &models)
+                    .await
+                    .map_or_default(|hosts| hosts.iter().map(|host| host.reference()).collect())
+            }
+            Err(_) => Vec::new(),
+        };
         let kind = prepared.kind.key().to_owned();
         let mut recorded = RecordedOperation::new(NotificationOperation::Send);
         recorded.kind = Some(kind.clone());
@@ -975,11 +984,19 @@ impl NotificationsApi for NotificationsFake {
     }
 
     async fn subject_deleted(&self, subject: &ModelRef) -> Result<u64> {
+        // The manager's steps, each through the fake (PHP `SubjectLifecycle::deleted`): the
+        // reminders are cancelled, and the inbox is forgotten only when the mode isn't `keep`.
+        self.cancel_reminders(subject, None, CancelReason::SubjectDeleted, None)
+            .await?;
+        let mode = crate::config::NotificationsConfig::current().on_subject_deleted;
+        if mode == "keep" {
+            return Ok(0);
+        }
         let mut recorded = RecordedOperation::new(NotificationOperation::SubjectDeleted);
         recorded.subject = Some(subject.clone());
         self.push(recorded);
         if self.runs(NotificationOperation::SubjectDeleted) {
-            return real().subject_deleted(subject).await;
+            return crate::actions::ForgetSubjectInbox::new().execute(subject, &mode).await;
         }
         Ok(0)
     }
