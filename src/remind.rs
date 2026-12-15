@@ -1639,6 +1639,10 @@ pub(crate) async fn backfill(kind: &str, subjects: Vec<Host>) -> Result<u64> {
     }
     let mut count = 0;
     for subject in subjects {
+        // PHP's `$class::query()` leaves soft-deleted subjects out of the walk.
+        if crate::host::is_trashed(&subject) {
+            continue;
+        }
         sync(&subject, Some(definition.key())).await?;
         count += 1;
     }

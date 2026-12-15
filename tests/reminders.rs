@@ -343,6 +343,21 @@ async fn backfill_schedules_subjects_that_predate_the_type(app: Application) -> 
 }
 
 #[laravel::test(app = create)]
+async fn backfill_skips_trashed_subjects(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 06:00:00"));
+    let ann = common::user("Ann").await?;
+    let live = common::task("Live", Some(&ann), Some(at("2026-04-10 09:00:00"))).await?;
+    let mut trashed = common::task("Gone", Some(&ann), Some(at("2026-04-10 09:00:00"))).await?;
+    let now = laravel::now().timestamp();
+    laravel::model::update!(trashed { deleted_at: Some(now) }).await?;
+    NotificationReminder::query().delete().await?;
+    assert_eq!(notifications().await?.backfill_reminders("tasks.due").await?, 1);
+    assert_eq!(pending(&live, "tasks.due").await?.len(), 1);
+    assert!(pending(&trashed, "tasks.due").await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_reminder_of_a_gone_subject_or_recipient_is_cancelled_at_fire_time(app: Application) -> laravel::Result<()> {
     app.travel_to(at("2026-03-28 06:00:00"));
     let ann = common::user("Ann").await?;
