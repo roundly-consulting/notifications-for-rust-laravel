@@ -100,10 +100,11 @@ impl DeliverToRecipientsJob {
         let Some(kind) = types.get(&self.kind) else {
             return Ok(());
         };
-        let subject = match &self.subject {
-            Some(subject) => present(kind.as_ref(), models.load(subject).await?),
+        let loaded_subject = match &self.subject {
+            Some(subject) => models.load(subject).await?,
             None => None,
         };
+        let subject = present(kind.as_ref(), loaded_subject.clone());
         let actor = match &self.actor {
             Some(actor) => models.load(actor).await?,
             None => None,
@@ -111,6 +112,7 @@ impl DeliverToRecipientsJob {
         let send = PreparedSend {
             kind,
             subject,
+            loaded_subject,
             subject_given: self.subject.is_some(),
             data: self.data,
             actor,

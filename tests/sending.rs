@@ -730,3 +730,19 @@ async fn events_wait_for_the_commit_and_vanish_on_rollback(app: Application) -> 
     assert_eq!(CREATED_SEEN.load(std::sync::atomic::Ordering::SeqCst), 1);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_trashed_subject_still_resolves_its_recipients_and_skips_them(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let mut task = common::task("T", Some(&ann), None).await?;
+    let now = laravel::now().timestamp();
+    laravel::model::update!(task { deleted_at: Some(now) }).await?;
+    let result = notifications()
+        .await?
+        .send(SendNotification::new("tasks.due", Recipients::owner(None)).about(r(&task)))
+        .await?;
+    assert_eq!(result.inbox(InboxOutcome::NoAccess).len(), 1);
+    assert_eq!(result.skipped()[0].recipient, r(&ann));
+    Ok(())
+}

@@ -883,7 +883,7 @@ impl NotificationsApi for NotificationsFake {
         let prepared = crate::sending::prepare(&input, &types, &models, &config).await?;
         let recipients = input
             .recipients
-            .resolve(prepared.subject.as_ref(), &models)
+            .resolve(prepared.loaded_subject.as_ref(), &models)
             .await
             .unwrap_or_default();
         let kind = prepared.kind.key().to_owned();

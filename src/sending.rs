@@ -35,6 +35,9 @@ const ATTEMPTS: u32 = 3;
 pub(crate) struct PreparedSend {
     pub kind: Arc<dyn NotificationType>,
     pub subject: Option<Host>,
+    /// The subject as loaded, trashed or not: recipients resolve against it (PHP passes
+    /// `$subject ?? $data->subject`), while access checks see only `subject`.
+    pub loaded_subject: Option<Host>,
     pub subject_given: bool,
     pub data: Map<String, Value>,
     pub actor: Option<Host>,
@@ -264,10 +267,11 @@ pub(crate) async fn prepare(
     if let Some(actor) = &input.actor {
         key_of(actor, "actor")?;
     }
-    let subject = match &input.subject {
-        Some(subject) => present(kind.as_ref(), models.load(subject).await?),
+    let loaded_subject = match &input.subject {
+        Some(subject) => models.load(subject).await?,
         None => None,
     };
+    let subject = present(kind.as_ref(), loaded_subject.clone());
     let context = match &input.context {
         Some(context) => resolve_context(Some(context), models).await?,
         None => resolve_context(kind.context(subject.as_ref()).as_ref(), models).await?,
@@ -290,6 +294,7 @@ pub(crate) async fn prepare(
     Ok(PreparedSend {
         kind,
         subject,
+        loaded_subject,
         subject_given: input.subject.is_some(),
         data: input.data.clone(),
         actor,
@@ -767,8 +772,7 @@ pub(crate) async fn send(input: SendNotification) -> Result<crate::data::SendRes
     let types = TypeRegistry::current().await;
     let models = HostModels::current().await;
     let send = prepare(&input, &types, &models, &config).await?;
-    let subject_for_resolve = send.subject.clone();
-    let references = input.recipients.resolve(subject_for_resolve.as_ref(), &models).await?;
+    let references = input.recipients.resolve(send.loaded_subject.as_ref(), &models).await?;
     let recipients =
         crate::recipients::normalise(references, input.actor.as_ref(), send.kind.notify_actor(), &models).await?;
     let kind = send.kind.key().to_owned();
@@ -858,10 +862,11 @@ pub(crate) async fn inbox_message(
     }
     let host = crate::host::require(recipient).await?;
     let given = message.subject.is_some();
-    let subject = match &message.subject {
-        Some(subject) => present(kind.as_ref(), models.load(subject).await?),
+    let loaded_subject = match &message.subject {
+        Some(subject) => models.load(subject).await?,
         None => None,
     };
+    let subject = present(kind.as_ref(), loaded_subject.clone());
     if !allows(kind.as_ref(), &host, subject.as_ref(), given).await?
         || !preferences::enabled(kind.as_ref(), Channel::Inbox, recipient, &config).await?
     {
@@ -879,6 +884,7 @@ pub(crate) async fn inbox_message(
     let send = PreparedSend {
         kind,
         subject,
+        loaded_subject,
         subject_given: given,
         data: message.data,
         actor,

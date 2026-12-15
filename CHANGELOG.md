@@ -55,3 +55,5 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 - The preferences lock is held until the host's transaction commits and is re-entrant inside it.
 - The greeting uses `NotificationModel::notification_name()`.
 - Huge configured windows no longer overflow.
+- A send about a trashed subject the type does not allow resolves its recipients from the loaded
+  subject (like PHP) and skips them as `no_access`, instead of failing with `NoOwnerSubject`.
