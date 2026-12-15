@@ -2,15 +2,26 @@
 
 mod common;
 
-use laravel::model::create;
+use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use notifications_for_rust_laravel::{
-    Channel, NotificationsServiceProvider, ReceivesNotifications, SendNotification, TypeBuilder, notifications,
+    Channel, NotificationModel, NotificationsServiceProvider, ReceivesNotifications, SendNotification, TypeBuilder,
+    notifications,
 };
 
 use notifications_for_rust_laravel::ModelRef;
 
-use common::User;
+// The README's model; its key follows the build's key type (the README shows `i64`).
+#[model(table = "users", morph = "User")]
+struct User {
+    id: notifications_for_rust_laravel::HostKey,
+    name: Option<String>,
+    email: Option<String>,
+}
+
+// The defaults read `name` and `email`; `ReceivesNotifications` adds `inbox()` and `preferences()`.
+impl NotificationModel for User {}
+impl ReceivesNotifications for User {}
 
 fn create() -> Application {
     let task_assigned = TypeBuilder::new("tasks.assigned")

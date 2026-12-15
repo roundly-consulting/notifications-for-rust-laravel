@@ -43,8 +43,22 @@ Define your notification types and register the provider with the models that re
 (preferences are stored through `options-for-rust-laravel`):
 
 ```rust
-use notifications_for_rust_laravel::{Channel, NotificationsServiceProvider, TypeBuilder};
+use laravel::model::model;
+use notifications_for_rust_laravel::{
+    Channel, NotificationModel, NotificationsServiceProvider, ReceivesNotifications, TypeBuilder,
+};
 use options_for_rust_laravel::OptionsServiceProvider;
+
+#[model(table = "users", morph = "User")]
+pub struct User {
+    pub id: i64,
+    pub name: Option<String>,
+    pub email: Option<String>,
+}
+
+// The defaults read `name` and `email`; `ReceivesNotifications` adds `inbox()` and `preferences()`.
+impl NotificationModel for User {}
+impl ReceivesNotifications for User {}
 
 let task_assigned = TypeBuilder::new("tasks.assigned")
     .category("tasks")
