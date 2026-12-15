@@ -63,3 +63,5 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
   runs it) and records `SubjectDeleted` only when the mode is not `keep`.
 - The reminder backfill (`notifications:reminders:sync`) skips soft-deleted subjects and does not
   count them.
+- The inbox item resource renders a soft-deleted subject or actor as `null` and passes `None` to
+  the title, body and url callbacks, like PHP's morph relations.

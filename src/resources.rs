@@ -30,10 +30,14 @@ pub async fn inbox_item(item: &InboxItem, viewer: Option<&Host>) -> Result<Value
     let models = HostModels::current().await;
     let kind = types.get(&item.kind);
     let (data, escalated, reminder) = crate::sending::split_stored(&item.data);
-    let subject = models
-        .load_columns(item.subject_type.as_deref(), item.subject_id)
-        .await?;
-    let actor = models.load_columns(item.actor_type.as_deref(), item.actor_id).await?;
+    // PHP's morphTo relations leave soft-deleted models out: a trashed subject or actor is null.
+    let present = |model: Option<Host>| model.filter(|model| !crate::host::is_trashed(model));
+    let subject = present(
+        models
+            .load_columns(item.subject_type.as_deref(), item.subject_id)
+            .await?,
+    );
+    let actor = present(models.load_columns(item.actor_type.as_deref(), item.actor_id).await?);
     let recipient = match viewer {
         Some(viewer) => Some(std::sync::Arc::clone(viewer)),
         None => {

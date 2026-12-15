@@ -119,3 +119,30 @@ async fn recheck_on_read_hides_items_of_a_deleted_subject(app: Application) -> l
     assert!(ann.inbox().get(None).await?.is_empty());
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_trashed_subject_or_actor_renders_as_null(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    let mut task = common::task("T", None, None).await?;
+    let mut by = common::task("Bot", None, None).await?;
+    notifications()
+        .await?
+        .send(
+            SendNotification::new("tasks.commented", r(&ann))
+                .about(r(&task))
+                .by(r(&by)),
+        )
+        .await?;
+    let now = laravel::now().timestamp();
+    laravel::model::update!(task { deleted_at: Some(now) }).await?;
+    laravel::model::update!(by { deleted_at: Some(now) }).await?;
+    let item = notifications_for_rust_laravel::models::InboxItem::query()
+        .first()
+        .await?
+        .expect("an item");
+    let json = resources::inbox_item(&item, Some(&host(ann.clone()))).await?;
+    assert_eq!(json["subject"], Value::Null);
+    assert_eq!(json["actor"], Value::Null);
+    Ok(())
+}
