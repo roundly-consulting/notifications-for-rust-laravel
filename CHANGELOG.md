@@ -34,6 +34,7 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 
 ### Changed
 
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 - Event listeners run after the surrounding transaction commits and never after a rollback, like
   PHP's `ShouldDispatchAfterCommit` (they ran at dispatch).
 - A queued job renders in `APP_LOCALE`, like a PHP worker, not in the dispatcher's locale.

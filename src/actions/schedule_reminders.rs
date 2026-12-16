@@ -28,6 +28,12 @@ impl ScheduleReminders {
         to: &Recipients,
         restart: bool,
     ) -> Result<Vec<NotificationReminder>> {
-        crate::remind::schedule(&crate::host::require(subject).await?, kind, to, restart).await
+        Box::pin(crate::remind::schedule(
+            &crate::host::require(subject).await?,
+            kind,
+            to,
+            restart,
+        ))
+        .await
     }
 }

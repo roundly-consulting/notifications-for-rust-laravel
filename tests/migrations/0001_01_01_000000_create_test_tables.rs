@@ -1,9 +1,9 @@
 //! The host fixtures: users (recipients, actors), tasks (subjects with an anchor and an owner),
 //! teams (contexts and groups) and the options table the preferences live in.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("users", |table| {
             #[cfg(user_keys = "bigint")]

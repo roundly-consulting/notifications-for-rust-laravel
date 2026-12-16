@@ -303,7 +303,15 @@ async fn the_due_sweep_reads_distinct_groups_not_whole_rows(app: Application) ->
     let reads = reads.lock().expect("lock").clone();
     let sweep: Vec<&String> = reads
         .iter()
-        .filter(|sql| sql.contains("from notification_deliveries") && sql.contains("send_after"))
+        // Laravel Rust 0.3 names a model's columns instead of `*`, so look for `send_after` in the
+        // filter only.
+        .filter(|sql| {
+            sql.contains("from notification_deliveries")
+                && sql
+                    .split(" where ")
+                    .nth(1)
+                    .is_some_and(|filter| filter.contains("send_after"))
+        })
         .collect();
     assert_ne!(sweep.len(), 0, "{reads:?}");
     for sql in sweep {

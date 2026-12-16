@@ -1,8 +1,8 @@
 //! The `notification_deliveries` table: one row per pending, held, parked or sent mail.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("notification_deliveries", |table| {
             #[cfg(primary_ids = "bigint")]

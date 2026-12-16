@@ -184,9 +184,7 @@ impl NotificationsApi for NotificationsManager {
         to: &Recipients,
         restart: bool,
     ) -> Result<Vec<NotificationReminder>> {
-        actions::ScheduleReminders::new()
-            .execute(subject, kind, to, restart)
-            .await
+        Box::pin(actions::ScheduleReminders::new().execute(subject, kind, to, restart)).await
     }
 
     async fn remind(

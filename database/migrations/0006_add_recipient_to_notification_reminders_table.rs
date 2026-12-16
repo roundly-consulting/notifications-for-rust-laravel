@@ -1,8 +1,8 @@
 //! The recipient a repeating reminder chain belongs to (one chain per recipient).
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("notification_reminders", |table| {
             #[cfg(user_keys = "bigint")]

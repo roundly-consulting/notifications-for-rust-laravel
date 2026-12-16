@@ -587,8 +587,9 @@ async fn counts_group_in_the_database_and_never_hydrate_items(app: Application) 
     );
     for sql in reads.lock().expect("lock").iter() {
         let plain = sql.replace(['`', '"'], "");
+        // Laravel Rust 0.3 names a model's columns instead of `*`: the title column marks a hydrate.
         assert!(
-            !plain.contains("notification_inbox_items.*"),
+            !plain.contains("notification_inbox_items.*") && !plain.contains("notification_inbox_items.title"),
             "counts must not hydrate whole items: {sql}"
         );
     }
@@ -597,28 +598,35 @@ async fn counts_group_in_the_database_and_never_hydrate_items(app: Application) 
 
 /// A real SQLite `BUSY` error: a second connection writing to a file another one holds locked.
 async fn busy_error() -> laravel::Error {
-    use laravel::db::sqlx::sqlite::SqliteConnectOptions;
-    use laravel::db::sqlx::{ConnectOptions as _, Executor as _};
+    use laravel::config::database::ConnectionConfig;
 
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
     let path = std::env::temp_dir().join(format!("notifications-busy-{}-{nanos}.sqlite", std::process::id()));
-    let options = SqliteConnectOptions::new()
-        .filename(&path)
-        .create_if_missing(true)
-        .busy_timeout(std::time::Duration::ZERO);
-    let mut holder = options.connect().await.expect("connect");
-    holder.execute("CREATE TABLE t (x INTEGER)").await.expect("table");
-    holder.execute("BEGIN EXCLUSIVE").await.expect("lock");
-    let mut writer = options.connect().await.expect("connect");
+    let url = format!("sqlite://{}?mode=rwc&busy_timeout=0", path.display());
+    let holder = laravel::db::manager()
+        .connect(ConnectionConfig::new(url.clone()))
+        .expect("connect");
+    holder
+        .query("CREATE TABLE t (x INTEGER)")
+        .statement()
+        .await
+        .expect("table");
+    let mut held = holder.begin().await.expect("begin");
+    held.query("INSERT INTO t VALUES (0)").insert().await.expect("lock");
+    let writer = laravel::db::manager()
+        .connect(ConnectionConfig::new(url))
+        .expect("connect");
     let error = writer
-        .execute("INSERT INTO t VALUES (1)")
+        .query("INSERT INTO t VALUES (1)")
+        .insert()
         .await
         .expect_err("the file is locked");
+    held.rollback().await.expect("rollback");
     drop((holder, writer));
     let _ = std::fs::remove_file(&path);
-    laravel::Error::from(error)
+    error
 }
 
 #[laravel::test(app = common::create)]

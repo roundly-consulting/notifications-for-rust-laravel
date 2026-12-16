@@ -1,8 +1,8 @@
 //! The `notification_inbox_items` table: one row per collapsed inbox entry.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("notification_inbox_items", |table| {
             #[cfg(primary_ids = "bigint")]

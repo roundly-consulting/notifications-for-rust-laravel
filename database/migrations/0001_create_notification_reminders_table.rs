@@ -1,8 +1,8 @@
 //! The `notification_reminders` table: scheduled reminders, escalations and repeating chains.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("notification_reminders", |table| {
             #[cfg(primary_ids = "bigint")]

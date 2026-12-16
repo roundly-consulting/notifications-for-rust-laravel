@@ -1175,9 +1175,9 @@ pub(crate) async fn schedule(
         if rule.repeats() {
             let recipients = resolve_recipients(definition.as_ref(), to, subject, &models).await?;
             let (subject, definition, rule) = (Arc::clone(subject), Arc::clone(&definition), rule.clone());
-            let chains = in_transaction(move || async move {
+            let chains = Box::pin(in_transaction(move || async move {
                 start(&subject, definition.as_ref(), &rule, &recipients, now, restart).await
-            })
+            }))
             .await?;
             rows.extend(chains);
             continue;

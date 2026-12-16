@@ -26,7 +26,7 @@ It shares its tables and wire formats with the PHP package `notifications-for-la
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.3.
 
 ```bash
 cargo add notifications-for-rust-laravel
