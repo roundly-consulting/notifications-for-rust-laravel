@@ -209,6 +209,7 @@ mod tests {
 
     #[test]
     fn uuids_and_ulids_are_read_only_in_their_stored_case() {
+        type LowerUlid = package_toolkit_for_rust_laravel::ulid::LowerUlid;
         let lower = "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192";
         let read = laravel::str::Uuid::from_ref(&RefKey::String(lower.into()));
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
@@ -217,7 +218,6 @@ mod tests {
             None
         );
         assert_eq!(laravel::str::Uuid::from_ref(&RefKey::Int(5)), None);
-        type LowerUlid = package_toolkit_for_rust_laravel::ulid::LowerUlid;
         let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
         let read = LowerUlid::from_ref(&RefKey::String(lower.into()));
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
