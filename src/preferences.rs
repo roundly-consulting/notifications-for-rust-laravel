@@ -17,7 +17,7 @@ use crate::enums::{Channel, DigestFrequency};
 use crate::error::{NotificationsError, Result};
 use crate::host::{Host, identity};
 use crate::keys;
-use crate::time::{QuietHours, is_time, zone};
+use crate::time::{QuietHours, is_time};
 use crate::types::{NotificationType, TypeDefinition, TypeRegistry};
 
 /// The channel map (`{"types": {key: {channel: bool}}, "categories": {…}}`).
@@ -166,10 +166,12 @@ impl ResolvesTimezone for DefaultTimezoneResolver {
     }
 }
 
-/// Whether `name` is a timezone.
+/// Whether `name` is a timezone: `UTC` or a name of PHP's
+/// `DateTimeZone::listIdentifiers(ALL_WITH_BC)`, spelled exactly (the toolkit's copy of PHP's list,
+/// so `US/Eastern` passes on any host and `europe/london` never does).
 #[must_use]
 pub fn valid_timezone(name: &str) -> bool {
-    name == "UTC" || zone(name).is_some()
+    package_toolkit_for_rust_laravel::timezone::is_valid_with_bc(name)
 }
 
 /// The recipient's timezone through the bound resolver.
@@ -943,4 +945,21 @@ pub(crate) async fn recompute_deferred(user: &Host) -> Result<()> {
             .await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_timezone;
+
+    /// PHP's `in_array($zone, listIdentifiers(ALL_WITH_BC), true)`: links pass, other spellings and
+    /// names only the host's tz database holds don't.
+    #[test]
+    fn timezones_follow_phps_all_with_bc_list() {
+        for name in ["UTC", "Europe/Bratislava", "US/Eastern", "Europe/Kiev", "GMT"] {
+            assert!(valid_timezone(name), "{name}");
+        }
+        for name in ["europe/london", "us/eastern", "posixrules", "+01:00", ""] {
+            assert!(!valid_timezone(name), "{name:?}");
+        }
+    }
 }

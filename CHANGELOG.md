@@ -34,6 +34,9 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 
 ### Changed
 
+- `preferences::valid_timezone` checks PHP's `listIdentifiers(ALL_WITH_BC)` (the toolkit's copy),
+  spelled exactly, as the PHP twin does: `europe/london` and names only the host's tz database
+  holds are refused, and links such as `US/Eastern` pass on hosts without the legacy zone files.
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 - ULID keys (`ulid-keys`, `ulid-subject-keys`, `ulid-context-keys`, `ulid-ids`) are the toolkit's
   `LowerUlid`: bound, stored and read lower case, as PHP's `HasUlids` writes them, so rows the PHP twin
