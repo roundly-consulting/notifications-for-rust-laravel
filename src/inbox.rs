@@ -120,7 +120,7 @@ pub struct InboxCounts {
 pub(crate) fn of(recipient: &ModelRef) -> Builder<InboxItem> {
     InboxItem::live()
         .filter(InboxItem::recipient_type.eq(recipient.kind.clone()))
-        .filter(InboxItem::recipient_id.eq(user_key(&recipient.id).unwrap_or_default()))
+        .filter(InboxItem::recipient_id.eq(user_key(&recipient.id).unwrap_or_else(crate::HostModelKey::unmatched)))
 }
 
 fn filtered(mut query: Builder<InboxItem>, filter: &InboxFilter) -> Builder<InboxItem> {

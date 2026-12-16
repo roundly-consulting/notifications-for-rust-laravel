@@ -60,7 +60,7 @@ async fn string_keyed_hosts_are_stored_by_their_keys(app: Application) -> larave
     assert_eq!(item.subject_id, Some(task.id));
     assert_eq!(item.context_id, Some(team.id));
     assert_eq!(item.context_key.as_deref(), Some(format!("Team:{}", team.id).as_str()));
-    // The column holds the key as PHP writes it: a UUID in lowercase, a ULID in uppercase.
+    // The column holds the key as PHP writes it: UUIDs and ULIDs lower case.
     let stored: Option<String> = laravel::db::table("notification_inbox_items")
         .value::<String>(laravel::db::col("recipient_id"))
         .await?;
@@ -181,12 +181,11 @@ async fn package_rows_are_keyed_by_the_built_type(app: Application) -> laravel::
     Ok(())
 }
 
-// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
-// lower-case subject keys never moves: the backfill stops with an error instead of repeating a page
-// forever.
+/// Q28: ULID subject keys bind lower case, as PHP's `HasUlids` stores them, so a backfill's keyset
+/// walk over subjects PHP wrote moves past every page.
 #[cfg(subject_keys = "ulid")]
 #[laravel::test(app = common::create)]
-async fn a_backfill_over_lower_case_ulids_stops_instead_of_looping(app: Application) -> laravel::Result<()> {
+async fn a_backfill_over_lower_case_ulids_walks_every_page(app: Application) -> laravel::Result<()> {
     let _ = &app;
     let rows: Vec<_> = (0..201)
         .map(|_| {
@@ -204,26 +203,18 @@ async fn a_backfill_over_lower_case_ulids_stops_instead_of_looping(app: Applicat
     let Ok(walked) = walked else {
         panic!("it repeated a page forever");
     };
-    // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
-    // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
-    // so there it may finish.
-    if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
-        let Err(error) = walked else {
-            panic!("the backfill must stop with an error, got {walked:?}");
-        };
-        assert!(error.to_string().contains("did not move past"), "{error}");
-    }
+    walked?;
     Ok(())
 }
 
-// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a chunked delete
-// over lower-case package keys removes nothing and reads the same chunk again: the prune stops with
-// an error instead of looping forever.
+/// Q28: ULID package keys bind lower case, as PHP's `HasUlids` stores them, so the prune's chunked
+/// deletes remove rows PHP wrote and walk every chunk.
 #[cfg(primary_ids = "ulid")]
 mod lower_case_ulids {
     use super::*;
     use laravel::db::{self, col, values};
     use notifications_for_rust_laravel::NotificationId;
+    use notifications_for_rust_laravel::data::PruneReport;
     use notifications_for_rust_laravel::enums::DeliveryStatus;
     use notifications_for_rust_laravel::models::NotificationDelivery;
 
@@ -235,7 +226,7 @@ mod lower_case_ulids {
         Ok(())
     }
 
-    async fn stops(app: &Application) -> laravel::Result<()> {
+    async fn prunes(app: &Application, table: &str) -> laravel::Result<PruneReport> {
         app.travel((3 * 365 * 24).hours());
         let pruned = tokio::time::timeout(std::time::Duration::from_secs(30), async {
             notifications().await?.prune().await
@@ -244,45 +235,58 @@ mod lower_case_ulids {
         let Ok(pruned) = pruned else {
             panic!("it repeated a page forever");
         };
-        // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
-        // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
-        // so there it may finish.
-        if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
-            let Err(error) = pruned else {
-                panic!("the prune must stop with an error, got {pruned:?}");
-            };
-            assert!(error.to_string().contains("did not move past"), "{error}");
-        }
-        Ok(())
+        let report = pruned?;
+        assert_eq!(db::table(table).count().await?, 0, "{table}: {report:?}");
+        Ok(report)
     }
 
     #[laravel::test(app = common::create)]
-    async fn pruning_inbox_items_stops(app: Application) -> laravel::Result<()> {
+    async fn pruning_inbox_items_walks_every_chunk(app: Application) -> laravel::Result<()> {
         for _ in 0..500 {
             let now = laravel::now().timestamp();
             let item =
                 laravel::model::create!(InboxItem::factory() { read_at: Some(now), archived_at: Some(now) }).await?;
             lower("notification_inbox_items", item.id).await?;
         }
-        stops(&app).await
+        assert_eq!(prunes(&app, "notification_inbox_items").await?.inbox_items, 500);
+        Ok(())
     }
 
     #[laravel::test(app = common::create)]
-    async fn pruning_deliveries_stops(app: Application) -> laravel::Result<()> {
+    async fn pruning_deliveries_walks_every_chunk(app: Application) -> laravel::Result<()> {
         for _ in 0..500 {
             let delivery =
                 laravel::model::create!(NotificationDelivery::factory() { status: DeliveryStatus::Sent }).await?;
             lower("notification_deliveries", delivery.id).await?;
         }
-        stops(&app).await
+        assert_eq!(prunes(&app, "notification_deliveries").await?.deliveries, 500);
+        Ok(())
     }
 
     #[laravel::test(app = common::create)]
-    async fn pruning_receipts_stops(app: Application) -> laravel::Result<()> {
+    async fn pruning_receipts_walks_every_chunk(app: Application) -> laravel::Result<()> {
         for _ in 0..500 {
             let receipt = NotificationReceipt::factory().create().await?;
             lower("notification_receipts", receipt.id).await?;
         }
-        stops(&app).await
+        assert_eq!(prunes(&app, "notification_receipts").await?.receipts, 500);
+        Ok(())
     }
+}
+
+/// Q28: ULID user keys are stored lower case, as PHP's `HasUlids` writes them.
+#[cfg(user_keys = "ulid")]
+#[laravel::test(app = common::create)]
+async fn ulid_user_keys_are_stored_lower_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ann = common::user("Ann").await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("tasks.due", r(&ann)))
+        .await?;
+    let stored: Option<String> = laravel::db::table("notification_inbox_items")
+        .value::<String>(laravel::db::col("recipient_id"))
+        .await?;
+    assert_eq!(stored, Some(ann.id.to_string().to_lowercase()));
+    Ok(())
 }

@@ -349,13 +349,14 @@ impl HostModels {
             return Ok(Vec::new());
         };
         let page = lister(after.clone(), limit).await.map_err(NotificationsError::from)?;
-        // The cursor's own row again means the next page would repeat this one forever: Laravel
-        // Rust binds a ULID upper case, so lower-case ULIDs (PHP's `HasUlids`) all compare greater.
+        // The cursor's own row again means the next page would repeat this one forever: ULIDs bind
+        // lower case (PHP's `HasUlids`), and a table that still mixes in upper-case keys an older
+        // build wrote doesn't sort by time under byte order.
         if let Some(after) = after
             && page.iter().any(|host| host.reference().id == after)
         {
             return Err(laravel::Error::msg(format!(
-                "Paging [{morph}] stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+                "Paging [{morph}] stopped: the keys did not move past [{after}]. ULID keys must be stored lower case."
             ))
             .into());
         }

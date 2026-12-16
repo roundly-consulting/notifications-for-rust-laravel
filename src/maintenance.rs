@@ -43,8 +43,8 @@ pub(crate) async fn sweep(only: Option<&[String]>) -> Result<SweepReport> {
 }
 
 /// Fails when a chunk names the keys the one before did: its delete removed none of them, so the
-/// loop would read them again forever. Laravel Rust binds a ULID upper case, so a delete by key
-/// misses rows stored in lower case (PHP's `HasUlids`).
+/// loop would read them again forever. ULIDs bind lower case (PHP's `HasUlids`), so a delete by
+/// key misses rows an older build stored upper case.
 fn moved(table: &str, previous: &[crate::NotificationId], ids: &[crate::NotificationId]) -> Result<()> {
     let sorted = |keys: &[crate::NotificationId]| {
         let mut keys = keys.to_vec();
@@ -54,7 +54,7 @@ fn moved(table: &str, previous: &[crate::NotificationId], ids: &[crate::Notifica
     match ids.first() {
         Some(first) if previous.len() == ids.len() && sorted(previous) == sorted(ids) => {
             Err(laravel::Error::msg(format!(
-                "Pruning [{table}] stopped: the keys did not move past [{first}]. ULID keys must be stored upper case."
+                "Pruning [{table}] stopped: the keys did not move past [{first}]. ULID keys must be stored lower case."
             ))
             .into())
         }

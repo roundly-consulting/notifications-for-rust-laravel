@@ -35,6 +35,10 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- ULID keys (`ulid-keys`, `ulid-subject-keys`, `ulid-context-keys`, `ulid-ids`) are the toolkit's
+  `LowerUlid`: bound, stored and read lower case, as PHP's `HasUlids` writes them, so rows the PHP twin
+  wrote match on PostgreSQL and SQLite. `HostModelKey` is implemented for `LowerUlid` instead of
+  `Ulid` and no longer requires `Default`; an upper-case ULID is refused (breaking).
 - Event listeners run after the surrounding transaction commits and never after a rollback, like
   PHP's `ShouldDispatchAfterCommit` (they ran at dispatch).
 - A queued job renders in `APP_LOCALE`, like a PHP worker, not in the dispatcher's locale.

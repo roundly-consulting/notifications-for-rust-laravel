@@ -46,7 +46,10 @@ where
 pub(crate) fn for_subject(subject: &ModelRef, kind: Option<&str>) -> Query {
     let mut query = NotificationReminder::query()
         .filter(NotificationReminder::subject_type.eq(subject.kind.clone()))
-        .filter(NotificationReminder::subject_id.eq(subject_key(&subject.id).unwrap_or_default()));
+        .filter(
+            NotificationReminder::subject_id
+                .eq(subject_key(&subject.id).unwrap_or_else(crate::HostModelKey::unmatched)),
+        );
     if let Some(kind) = kind {
         query = query.filter(NotificationReminder::notification_type.eq(kind.to_owned()));
     }
@@ -172,7 +175,7 @@ async fn insert_row(values: NewRow) -> Result<Option<NotificationReminder>> {
             notification_type: values.notification_type,
             rule: values.rule,
             subject_type: values.subject.kind.clone(),
-            subject_id: subject_key(&values.subject.id).unwrap_or_default(),
+            subject_id: subject_key(&values.subject.id).unwrap_or_else(crate::HostModelKey::unmatched),
             anchor: values.anchor,
             offset: values.offset,
             anchor_value: values.anchor_value,

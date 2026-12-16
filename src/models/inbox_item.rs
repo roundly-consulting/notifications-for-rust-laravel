@@ -146,7 +146,7 @@ impl InboxItemFactory {
     pub fn for_recipient(self, recipient: &ModelRef) -> Self {
         let (kind, id) = (
             recipient.kind.clone(),
-            crate::key_types::user_key(&recipient.id).unwrap_or_default(),
+            crate::key_types::user_key(&recipient.id).unwrap_or_else(crate::HostModelKey::unmatched),
         );
         self.state(move |item, _| item.recipient_type(&kind).recipient_id(id))
     }
