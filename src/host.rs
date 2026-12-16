@@ -10,7 +10,7 @@ use futures_util::future::BoxFuture;
 use laravel::auth::{Ability, Authorizable};
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::async_trait;
-use package_toolkit_for_rust_laravel::database::query;
+use package_toolkit_for_rust_laravel::database::{self, SoftDeletable, query};
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 use serde::Serialize;
 use serde_json::Value;
@@ -23,9 +23,13 @@ use crate::key_types::HostModelKey;
 /// interfaces: `HasLocalePreference`, `HasNotificationTimezone`, `HasNotificationContext`,
 /// `HasNotificationOwner`, `ProvidesNotificationRecipients`).
 ///
-/// Register each model with `NotificationsServiceProvider::new().model::<User>()`.
+/// Register each model with `NotificationsServiceProvider::new().model::<User>()`. Say whether it
+/// is soft-deleted with [`SoftDeletable`] (`impl SoftDeletable for User {}`, or its `DELETED_AT`
+/// column), so a trashed row is hidden where PHP's `SoftDeletes` scope hides it.
 #[async_trait]
-pub trait NotificationModel: Model<Key: HostModelKey> + Serialize + Clone + fmt::Debug + Send + Sync + 'static {
+pub trait NotificationModel:
+    Model<Key: HostModelKey> + SoftDeletable + Serialize + Clone + fmt::Debug + Send + Sync + 'static
+{
     /// The name a mail greets (default: the `name` attribute).
     fn notification_name(&self) -> Option<String> {
         attribute_string(&attributes_of(self), "name")
@@ -98,6 +102,8 @@ pub trait HostModel: Send + Sync + fmt::Debug {
     async fn owner(&self, relation: Option<&str>) -> laravel::Result<Option<Vec<ModelRef>>>;
     /// Its members.
     async fn members(&self, role: Option<&str>) -> laravel::Result<Option<Vec<ModelRef>>>;
+    /// Whether it is soft deleted (its [`SoftDeletable::DELETED_AT`] column is set).
+    fn trashed(&self) -> bool;
     /// The model itself, for downcasting.
     fn as_any(&self) -> &dyn Any;
 }
@@ -146,6 +152,10 @@ impl<M: NotificationModel> HostModel for Loaded<M> {
         self.0.notification_members(role).await
     }
 
+    fn trashed(&self) -> bool {
+        database::is_trashed(&self.0)
+    }
+
     fn as_any(&self) -> &dyn Any {
         &self.0
     }
@@ -174,7 +184,8 @@ pub fn int_key(key: &RefKey) -> Option<i64> {
     key.as_int()
 }
 
-type Loader = Arc<dyn Fn(RefKey) -> BoxFuture<'static, laravel::Result<Option<Host>>> + Send + Sync>;
+/// The row with this key; with `live`, only when it isn't trashed.
+type Loader = Arc<dyn Fn(RefKey, bool) -> BoxFuture<'static, laravel::Result<Option<Host>>> + Send + Sync>;
 
 /// The registered host models, by morph name.
 #[derive(Clone, Default)]
@@ -276,12 +287,17 @@ impl HostModels {
     /// Registers `M` under its morph name.
     pub fn register<M: NotificationModel>(&self) {
         // Each model reads its own key type from the reference; another spelling names no row.
-        let loader: Loader = Arc::new(|id| {
+        let loader: Loader = Arc::new(|id, live| {
             Box::pin(async move {
                 let Some(id) = M::Key::from_ref(&id) else {
                     return Ok(None);
                 };
-                Ok(query::<M>().find(id).await?.map(host))
+                let rows = if live {
+                    database::query_without_trashed::<M>()
+                } else {
+                    query::<M>()
+                };
+                Ok(rows.filter(M::META.key.eq(id)).first().await?.map(host))
             })
         });
         self.loaders
@@ -417,8 +433,19 @@ impl HostModels {
     }
 
     /// Loads the model `reference` names (trashed rows included), or `None` when the morph is
-    /// unknown, the key isn't one the model stores or the row is gone.
+    /// unknown, the key isn't one the model stores or the row is gone. PHP's unscoped read
+    /// (`newQueryWithoutScopes`, queue restoration).
     pub async fn load(&self, reference: &ModelRef) -> Result<Option<Host>> {
+        self.load_scoped(reference, false).await
+    }
+
+    /// [`load`](Self::load), and `None` for a trashed row too ([`SoftDeletable`]): PHP's
+    /// `ModelRefs::find` / `query()->find()` under `SoftDeletes`.
+    pub async fn load_live(&self, reference: &ModelRef) -> Result<Option<Host>> {
+        self.load_scoped(reference, true).await
+    }
+
+    async fn load_scoped(&self, reference: &ModelRef, live: bool) -> Result<Option<Host>> {
         let id = reference.id.clone();
         let loader = self
             .loaders
@@ -427,7 +454,7 @@ impl HostModels {
             .get(&reference.kind)
             .cloned();
         match loader {
-            Some(loader) => loader(id).await.map_err(NotificationsError::from),
+            Some(loader) => loader(id, live).await.map_err(NotificationsError::from),
             None => Ok(None),
         }
     }
@@ -448,13 +475,10 @@ impl HostModels {
     }
 }
 
-/// Whether a loaded model is soft deleted (its `deleted_at` attribute is set).
+/// Whether a loaded model is soft deleted (its [`SoftDeletable::DELETED_AT`] column is set).
 #[must_use]
 pub fn is_trashed(model: &Host) -> bool {
-    model
-        .attributes()
-        .get("deleted_at")
-        .is_some_and(|value| !value.is_null())
+    model.trashed()
 }
 
 /// A notification context: a model, a plain key, or both, with a label.

@@ -75,6 +75,8 @@ pub use key_types::{
 pub use manager::NotificationsManager;
 /// `#[async_trait]`, for implementing [`types::NotificationType`] and the resolver traits.
 pub use package_toolkit_for_rust_laravel::async_trait;
+/// The soft-delete hook every [`NotificationModel`] implements (`impl SoftDeletable for User {}`).
+pub use package_toolkit_for_rust_laravel::database::SoftDeletable;
 /// Host references, as the API takes them.
 pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 pub use provider::NotificationsServiceProvider;

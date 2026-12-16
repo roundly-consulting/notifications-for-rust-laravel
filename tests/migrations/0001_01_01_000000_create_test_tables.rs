@@ -23,6 +23,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             #[cfg(context_keys = "ulid")]
             table.ulid("team_id").nullable();
             table.string("role").nullable();
+            table.date_time("deleted_at").nullable();
         })
         .await?;
     tx.schema()

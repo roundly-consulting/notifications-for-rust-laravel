@@ -693,7 +693,7 @@ pub async fn unsubscribe_show(Params(token): Params<String>) -> laravel::Result<
     };
     let recipient = crate::host::HostModels::current()
         .await
-        .load(&claim.recipient)
+        .load_live(&claim.recipient)
         .await
         .map_err(laravel::Error::from)?;
     let kind = TypeRegistry::current().await.get(&claim.kind);

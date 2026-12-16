@@ -17,6 +17,7 @@ use notifications_for_rust_laravel::{
     async_trait,
 };
 use options_for_rust_laravel::OptionsServiceProvider;
+use package_toolkit_for_rust_laravel::database::SoftDeletable;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 
@@ -48,6 +49,20 @@ impl NotificationModel for User {
 }
 
 impl ReceivesNotifications for User {}
+
+/// Soft-deleted, as a PHP model with `SoftDeletes`; the model doesn't map the column.
+impl SoftDeletable for User {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
+
+/// Trashes `user` (sets `deleted_at`), as PHP's `SoftDeletes::delete` does.
+pub async fn trash(user: &User) -> laravel::Result<()> {
+    laravel::db::table("users")
+        .filter(laravel::db::col("id").eq(user.id))
+        .update(laravel::db::values! { deleted_at: laravel::now().timestamp() })
+        .await?;
+    Ok(())
+}
 
 impl Authenticatable for User {
     type Id = HostKey;
@@ -91,11 +106,17 @@ impl NotificationModel for Task {
 
 impl NotificationSubject for Task {}
 
+impl SoftDeletable for Task {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
+
 #[model(table = "teams", morph = "Team")]
 pub struct Team {
     pub id: ContextKey,
     pub name: String,
 }
+
+impl SoftDeletable for Team {}
 
 #[async_trait]
 impl NotificationModel for Team {

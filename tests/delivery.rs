@@ -136,6 +136,54 @@ async fn a_delivery_re_checks_mutes_and_the_recipient(app: Application) -> larav
     Ok(())
 }
 
+/// Q25: a trashed recipient is gone, as PHP's `ModelRefs::find` under `SoftDeletes`.
+#[laravel::test(app = common::create)]
+async fn a_trashed_recipient_is_gone(app: Application) -> laravel::Result<()> {
+    app.travel_to(at("2026-03-28 10:00:00"));
+    let mail = laravel::mail::fake();
+    let ann = common::user("Ann").await?;
+    let task = common::task("T", None, None).await?;
+    let api = notifications().await?;
+    api.send(SendNotification::new("tasks.commented", r(&ann)).about(r(&task)))
+        .await?;
+    common::trash(&ann).await?;
+    app.travel(11.minutes());
+    api.dispatch_due_deliveries().await?;
+    mail.assert_nothing_sent();
+    assert_eq!(deliveries().await?[0].cancel_reason, Some(CancelReason::RecipientGone));
+    Ok(())
+}
+
+/// Q25: a trashed recipient has nothing to unsubscribe from, as PHP's `UnsubscribeTokens` reads
+/// the recipient through `ModelRefs::find` under `SoftDeletes`.
+#[laravel::test(app = create_unsubscribing)]
+async fn a_trashed_recipient_has_nothing_to_unsubscribe(app: Application) -> laravel::Result<()> {
+    let mail = laravel::mail::fake();
+    let ann = common::user("Ann").await?;
+    let task = common::task("T", None, None).await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("tasks.due", r(&ann)).about(r(&task)))
+        .await?;
+    let link = mail
+        .sent::<NotificationMail>()
+        .iter()
+        .find_map(|sent| {
+            sent.headers()
+                .iter()
+                .find(|(key, _)| key == "List-Unsubscribe")
+                .map(|(_, value)| value.clone())
+        })
+        .expect("an unsubscribe header");
+    common::trash(&ann).await?;
+    let url = link.trim_start_matches('<').trim_end_matches('>');
+    let path = url.trim_start_matches("https://app.test");
+    app.post(path)
+        .await
+        .assert_see("There is nothing to unsubscribe from anymore.");
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn a_recipient_without_an_address_is_undeliverable(app: Application) -> laravel::Result<()> {
     let _ = &app;

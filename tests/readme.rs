@@ -5,8 +5,8 @@ mod common;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use notifications_for_rust_laravel::{
-    Channel, NotificationModel, NotificationsServiceProvider, ReceivesNotifications, SendNotification, TypeBuilder,
-    notifications,
+    Channel, NotificationModel, NotificationsServiceProvider, ReceivesNotifications, SendNotification, SoftDeletable,
+    TypeBuilder, notifications,
 };
 
 use notifications_for_rust_laravel::ModelRef;
@@ -22,6 +22,7 @@ struct User {
 // The defaults read `name` and `email`; `ReceivesNotifications` adds `inbox()` and `preferences()`.
 impl NotificationModel for User {}
 impl ReceivesNotifications for User {}
+impl SoftDeletable for User {} // or `const DELETED_AT` for a soft-deleted model
 
 fn create() -> Application {
     let task_assigned = TypeBuilder::new("tasks.assigned")

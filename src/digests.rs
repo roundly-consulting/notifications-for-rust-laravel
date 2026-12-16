@@ -325,7 +325,7 @@ pub(crate) async fn send(run_id: crate::NotificationId) -> Result<()> {
     }
     let types = TypeRegistry::current().await;
     let models = HostModels::current().await;
-    let Some(recipient) = models.load(&run.recipient()).await? else {
+    let Some(recipient) = models.load_live(&run.recipient()).await? else {
         return finish(&run, DigestRunStatus::Empty, Some(CancelReason::RecipientGone)).await;
     };
     let rows = NotificationDelivery::query()

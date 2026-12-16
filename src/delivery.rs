@@ -360,7 +360,7 @@ pub(crate) async fn deliver(id: crate::NotificationId, types: &TypeRegistry, mod
     let Some(kind) = types.get(&delivery.kind) else {
         return cancel(CancelReason::UnknownType).await;
     };
-    let Some(recipient) = models.load(&delivery.recipient()).await? else {
+    let Some(recipient) = models.load_live(&delivery.recipient()).await? else {
         return cancel(CancelReason::RecipientGone).await;
     };
     let subject_given = delivery.subject_type.is_some();
@@ -484,7 +484,7 @@ pub(crate) async fn payload_of(
         id: None,
     });
     let actor = match delivery.actor() {
-        Some(actor) => models.load(&actor).await?,
+        Some(actor) => models.load_live(&actor).await?,
         None => None,
     };
     Ok(NotificationPayload {

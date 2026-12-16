@@ -457,7 +457,10 @@ pub(crate) async fn redeem(token: &str) -> Result<UnsubscribeResult> {
     let claim = read_token(token)?;
     let config = NotificationsConfig::current();
     let types = crate::types::TypeRegistry::current().await;
-    let recipient = crate::host::HostModels::current().await.load(&claim.recipient).await?;
+    let recipient = crate::host::HostModels::current()
+        .await
+        .load_live(&claim.recipient)
+        .await?;
     let (Some(recipient), Some(kind)) = (recipient, types.get(&claim.kind)) else {
         return Ok(UnsubscribeResult {
             outcome: UnsubscribeOutcome::Gone,

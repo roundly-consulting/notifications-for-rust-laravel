@@ -45,7 +45,7 @@ Define your notification types and register the provider with the models that re
 ```rust
 use laravel::model::model;
 use notifications_for_rust_laravel::{
-    Channel, NotificationModel, NotificationsServiceProvider, ReceivesNotifications, TypeBuilder,
+    Channel, NotificationModel, NotificationsServiceProvider, ReceivesNotifications, SoftDeletable, TypeBuilder,
 };
 use options_for_rust_laravel::OptionsServiceProvider;
 
@@ -59,6 +59,7 @@ pub struct User {
 // The defaults read `name` and `email`; `ReceivesNotifications` adds `inbox()` and `preferences()`.
 impl NotificationModel for User {}
 impl ReceivesNotifications for User {}
+impl SoftDeletable for User {} // or `const DELETED_AT` for a soft-deleted model
 
 let task_assigned = TypeBuilder::new("tasks.assigned")
     .category("tasks")

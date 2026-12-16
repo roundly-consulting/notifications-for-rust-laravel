@@ -1109,7 +1109,7 @@ async fn known_recipients(
         if !seen.insert(identity(&reference)) {
             continue;
         }
-        if let Some(loaded) = models.load(&reference).await? {
+        if let Some(loaded) = models.load_live(&reference).await? {
             recipients.push(loaded);
         }
     }

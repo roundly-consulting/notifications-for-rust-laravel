@@ -301,6 +301,8 @@ struct Formal {
     name: Option<String>,
 }
 
+impl notifications_for_rust_laravel::SoftDeletable for Formal {}
+
 #[notifications_for_rust_laravel::async_trait]
 impl notifications_for_rust_laravel::host::NotificationModel for Formal {
     fn notification_name(&self) -> Option<String> {

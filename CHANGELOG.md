@@ -39,6 +39,11 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
   `LowerUlid`: bound, stored and read lower case, as PHP's `HasUlids` writes them, so rows the PHP twin
   wrote match on PostgreSQL and SQLite. `HostModelKey` is implemented for `LowerUlid` instead of
   `Ulid` and no longer requires `Default`; an upper-case ULID is refused (breaking).
+- `NotificationModel` requires `SoftDeletable` (re-exported from the toolkit; breaking): a model's
+  `DELETED_AT` column decides when it is trashed, instead of a serialized `deleted_at` attribute. As
+  PHP's `SoftDeletes` scope does, a trashed recipient is gone for a mail delivery, a digest and an
+  unsubscribe link, a trashed actor renders as none, and a trashed recipient leaves a reminder chain's
+  known recipients (`HostModels::load_live`).
 - Event listeners run after the surrounding transaction commits and never after a rollback, like
   PHP's `ShouldDispatchAfterCommit` (they ran at dispatch).
 - A queued job renders in `APP_LOCALE`, like a PHP worker, not in the dispatcher's locale.
