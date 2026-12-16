@@ -42,19 +42,19 @@ ulid-ids = []
 features = ["sqlite"]
 
 [dependencies]
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
+crypto-for-rust-laravel = { version = "0.1" }
 form_urlencoded = "1.2"
 futures-util = "0.3"
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-options-for-rust-laravel = { version = "0.1", path = "../options-for-rust-laravel" }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
+options-for-rust-laravel = { version = "0.1" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]
