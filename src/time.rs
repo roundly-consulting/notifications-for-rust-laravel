@@ -239,13 +239,14 @@ fn add_utc(at: Timestamp, duration: Duration) -> Option<Timestamp> {
         .ok()
 }
 
-/// The time zone named `name`, or `None` for an unknown name.
+/// The time zone named `name`, or `None` for an unknown name. A name of PHP's `ALL_WITH_BC` list
+/// resolves on every host (a link the host's tz database lacks comes from the bundled IANA copy).
 #[must_use]
 pub fn zone(name: &str) -> Option<TimeZone> {
     if name.is_empty() {
         return None;
     }
-    TimeZone::get(name).ok()
+    package_toolkit_for_rust_laravel::timezone::get_with_bc(name).or_else(|| TimeZone::get(name).ok())
 }
 
 /// The zone named `name`, or UTC.

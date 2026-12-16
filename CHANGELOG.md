@@ -34,6 +34,9 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 
 ### Changed
 
+- Zone names from PHP's `ALL_WITH_BC` list resolve through the toolkit's `timezone::get_with_bc`:
+  a link the host's tz database lacks (`US/Eastern` on Ubuntu without `tzdata-legacy`) comes from the
+  IANA copy bundled into the binary instead of computing as UTC.
 - `preferences::valid_timezone` checks PHP's `listIdentifiers(ALL_WITH_BC)` (the toolkit's copy),
   spelled exactly, as the PHP twin does: `europe/london` and names only the host's tz database
   holds are refused, and links such as `US/Eastern` pass on hosts without the legacy zone files.
