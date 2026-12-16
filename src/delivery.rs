@@ -460,7 +460,7 @@ pub(crate) async fn deliver(id: crate::NotificationId, types: &TypeRegistry, mod
     let message = mail::NotificationMail::typed(kind.key(), content);
     if let Err(error) = laravel::mail::to(address.as_str()).send(message).await {
         laravel::report(error);
-        // A failed transport spends no rate limit (deviation D-g: PHP keeps the hit).
+        // A failed transport spends no rate limit (D-g; PHP's `RefundsMailAttempts` does the same).
         if config.rate_limit {
             let _ = throttle().await.refund(&attempt).await;
         }
