@@ -231,7 +231,7 @@ impl NotificationsApi for NotificationsManager {
     }
 
     async fn backfill_reminders(&self, kind: &str) -> Result<u64> {
-        actions::BackfillReminders::new().execute(kind).await
+        Box::pin(actions::BackfillReminders::new().execute(kind)).await
     }
 
     async fn send_due_digests(&self) -> Result<u64> {
