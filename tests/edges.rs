@@ -114,6 +114,26 @@ async fn a_replayed_keyed_fan_out_delivers_once(app: Application) -> laravel::Re
     Ok(())
 }
 
+#[laravel::test(app = create_fanning_out)]
+async fn an_unkeyed_fan_out_gets_an_upper_case_ulid_key(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let queue = laravel::queue::fake();
+    let ann = common::user("Ann").await?;
+    let bob = common::user("Bob").await?;
+    notifications()
+        .await?
+        .send(SendNotification::new("golden.task_assigned", vec![r(&ann), r(&bob)]).with("task", "1"))
+        .await?;
+    // PHP: `'fanout:'.Str::ulid()`, upper case.
+    queue.assert_pushed_where::<notifications_for_rust_laravel::jobs::DeliverToRecipientsJob>(|job| {
+        job.idempotency_key
+            .as_deref()
+            .and_then(|key| key.strip_prefix("fanout:"))
+            .is_some_and(|ulid| ulid.len() == 26 && !ulid.bytes().any(|byte| byte.is_ascii_lowercase()))
+    });
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn prune_deletes_old_runs_and_reminders_but_keeps_busy_ones(app: Application) -> laravel::Result<()> {
     app.travel_to(at("2026-01-01 06:00:00"));

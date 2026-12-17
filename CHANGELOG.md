@@ -16,6 +16,11 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
   bind and store lower case; upper- and mixed-case spellings are still refused (a 404 on the HTTP
   routes), although `Ulid` itself now parses mixed case.
 
+### Fixed
+
+- An unkeyed fan-out's generated idempotency key is `fanout:<ULID>` in upper case again, as PHP's
+  `'fanout:'.Str::ulid()` writes it (Laravel Rust 0.4's `Ulid` prints lower case).
+
 ## 0.1.0 - 2026-12-16
 
 ### Added

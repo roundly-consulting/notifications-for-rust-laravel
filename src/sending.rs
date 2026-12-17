@@ -785,7 +785,8 @@ pub(crate) async fn send(input: SendNotification) -> Result<crate::data::SendRes
         let key = input
             .idempotency_key
             .clone()
-            .unwrap_or_else(|| format!("fanout:{}", laravel::str::ulid()));
+            // PHP's `'fanout:'.Str::ulid()` prints upper case; Laravel Rust 0.4's `Ulid` lower.
+            .unwrap_or_else(|| format!("fanout:{}", laravel::str::ulid().to_string().to_ascii_uppercase()));
         let chunk = usize::try_from(config.fan_out_chunk.get()).unwrap_or(500).max(1);
         for group in recipients.chunks(chunk) {
             crate::jobs::queue(crate::jobs::DeliverToRecipientsJob {
