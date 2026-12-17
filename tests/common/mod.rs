@@ -378,6 +378,6 @@ pub fn item(n: u8) -> notifications_for_rust_laravel::NotificationId {
     }
     #[cfg(primary_ids = "ulid")]
     {
-        laravel::str::Ulid::from(u128::from(n)).into()
+        laravel::str::Ulid::from(::ulid::Ulid::from(u128::from(n)))
     }
 }

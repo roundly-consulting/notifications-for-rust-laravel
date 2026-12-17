@@ -18,13 +18,29 @@ use notifications_for_rust_laravel::{
 
 use common::r;
 
-/// The other case of a key: a UUID upper-cased, a ULID lower-cased (neither is what PHP stores).
+/// The other case of a key: upper case for the lower-case UUID or ULID PHP stores.
 fn respelled(key: &str) -> String {
     if key.chars().any(|c| c.is_ascii_lowercase()) {
         key.to_uppercase()
     } else {
         key.to_lowercase()
     }
+}
+
+/// A key in mixed case: its first letter upper-cased. Laravel Rust 0.4 parses a mixed-case ULID, so
+/// this pins that the package still refuses it.
+fn mixed(key: &str) -> String {
+    let mut done = false;
+    key.chars()
+        .map(|c| {
+            if !done && c.is_ascii_lowercase() {
+                done = true;
+                c.to_ascii_uppercase()
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 async fn boot_error(envs: &[(&str, &str)]) -> String {
@@ -78,6 +94,7 @@ async fn a_key_of_another_type_or_spelling_is_refused(app: Application) -> larav
     for recipient in [
         ModelRef::new("User", 5),
         ModelRef::new("User", respelled(&ann.id.to_string())),
+        ModelRef::new("User", mixed(&ann.id.to_string())),
     ] {
         let error = api
             .send(SendNotification::new("golden.task_assigned", recipient.clone()).with("task", "1"))
@@ -167,7 +184,7 @@ async fn package_rows_are_keyed_by_the_built_type(app: Application) -> laravel::
         .assert_ok()
         .assert_json_path("data.id", id.as_str());
     // Another spelling of the key, or an integer, names no item.
-    for other in [respelled(&id), "1".to_owned()] {
+    for other in [respelled(&id), mixed(&id), "1".to_owned()] {
         app.post(format!("/notifications/inbox/{other}/read"))
             .acting_as(&ann)
             .await

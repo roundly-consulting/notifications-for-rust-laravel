@@ -16,7 +16,7 @@ pub type HostKey = laravel::str::Uuid;
 /// The key of a user (the `ulid-keys` feature), bound and stored lower case as PHP's `HasUlids`
 /// writes it.
 #[cfg(user_keys = "ulid")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 
 /// The key of a subject as the `subject_id` columns store it: the user key type, unless a
 /// `bigint-subject-keys` / `uuid-subject-keys` / `ulid-subject-keys` feature picks another
@@ -28,7 +28,7 @@ pub type SubjectKey = i64;
 pub type SubjectKey = laravel::str::Uuid;
 /// The key of a subject (ULID, lower case).
 #[cfg(subject_keys = "ulid")]
-pub type SubjectKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type SubjectKey = laravel::str::Ulid;
 
 /// The key of a context model as the `context_id` column stores it: the user key type, unless a
 /// `bigint-context-keys` / `uuid-context-keys` / `ulid-context-keys` feature picks another
@@ -40,7 +40,7 @@ pub type ContextKey = i64;
 pub type ContextKey = laravel::str::Uuid;
 /// The key of a context model (ULID, lower case).
 #[cfg(context_keys = "ulid")]
-pub type ContextKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type ContextKey = laravel::str::Ulid;
 
 /// The package tables' own key: an auto-incrementing integer, or a version 7 UUID / ULID with the
 /// `uuid-ids` / `ulid-ids` feature (`NOTIFICATIONS_PRIMARY_KEY_TYPE`). Both string keys are
@@ -53,7 +53,7 @@ pub type NotificationId = laravel::str::Uuid;
 /// The package tables' own key (the `ulid-ids` feature), bound and stored lower case as PHP's
 /// `HasUlids` writes it.
 #[cfg(primary_ids = "ulid")]
-pub type NotificationId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type NotificationId = laravel::str::Ulid;
 
 const fn named(uuid: bool, by_ulid: bool) -> &'static str {
     if uuid {
@@ -100,11 +100,11 @@ pub(crate) fn new_id() -> NotificationId {
     }
     #[cfg(primary_ids = "ulid")]
     {
-        NotificationId::generate()
+        laravel::str::ulid()
     }
 }
 
-/// A key type the package reads host keys of: `i64`, `Uuid` or the toolkit's `LowerUlid`, each
+/// A key type the package reads host keys of: `i64`, `Uuid` or `Ulid`, each
 /// only in its canonical spelling (an integer as `5` or `"5"`, never `"05"`, `"+5"` or `" 5"`; a
 /// UUID or ULID in lowercase, what PHP stores), so one row never answers to many spellings.
 pub trait HostModelKey: laravel::model::ModelKey + Copy + Into<RefKey> {
@@ -157,17 +157,17 @@ impl HostModelKey for laravel::str::Uuid {
     }
 }
 
-impl HostModelKey for package_toolkit_for_rust_laravel::ulid::LowerUlid {
+impl HostModelKey for laravel::str::Ulid {
     fn from_ref(key: &RefKey) -> Option<Self> {
         canonical(key)
     }
 
     fn unmatched() -> Self {
-        laravel::str::Ulid::from(0_u128).into()
+        package_toolkit_for_rust_laravel::ulid::nil()
     }
 
     fn placeholder(fake: &mut laravel::model::Faker) -> Self {
-        fake.ulid().into()
+        fake.ulid()
     }
 }
 
@@ -209,7 +209,6 @@ mod tests {
 
     #[test]
     fn uuids_and_ulids_are_read_only_in_their_stored_case() {
-        type LowerUlid = package_toolkit_for_rust_laravel::ulid::LowerUlid;
         let lower = "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192";
         let read = laravel::str::Uuid::from_ref(&RefKey::String(lower.into()));
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
@@ -219,9 +218,16 @@ mod tests {
         );
         assert_eq!(laravel::str::Uuid::from_ref(&RefKey::Int(5)), None);
         let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
-        let read = LowerUlid::from_ref(&RefKey::String(lower.into()));
+        let read = laravel::str::Ulid::from_ref(&RefKey::String(lower.into()));
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
-        assert_eq!(LowerUlid::from_ref(&RefKey::String(lower.to_uppercase())), None);
+        assert_eq!(
+            laravel::str::Ulid::from_ref(&RefKey::String(lower.to_uppercase())),
+            None
+        );
+        assert_eq!(
+            laravel::str::Ulid::from_ref(&RefKey::String(format!("01H{}", &lower[3..]))),
+            None
+        );
     }
 
     #[test]

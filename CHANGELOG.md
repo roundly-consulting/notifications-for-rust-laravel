@@ -4,6 +4,18 @@ All notable changes to `notifications-for-rust-laravel` are documented in this f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`), with `package-toolkit-for-rust-laravel`,
+  `options-for-rust-laravel` and `crypto-for-rust-laravel` 0.2.
+- **Breaking:** with a ULID feature (`ulid-keys`, `ulid-subject-keys`, `ulid-context-keys`,
+  `ulid-ids`), `HostKey`, `SubjectKey`, `ContextKey` and `NotificationId` are `laravel::str::Ulid`
+  instead of the toolkit's removed `LowerUlid`, and `HostModelKey` is implemented for it. Keys still
+  bind and store lower case; upper- and mixed-case spellings are still refused (a 404 on the HTTP
+  routes), although `Ulid` itself now parses mixed case.
+
 ## 0.1.0 - 2026-12-16
 
 ### Added
